@@ -7,6 +7,7 @@
 #include "Event/DreamUIInputUser.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformMemory.h"
 #include "InputCoreTypes.h"
 #include "Misc/App.h"
 #include "Misc/DateTime.h"
@@ -368,10 +369,16 @@ void FGallerySession::Advance()
 		CloseRegion();
 		FGalleryResult Row{ C, CanvasCount(), LastBuildMs, VerifiedClicks, SweepHits, FlushCount - FlushAtStart, MoveTemp(Samples), {} };
 		Row.Stats.Calculate(Row.Frames, StartStats, EndStats);
+		// Snapshot at the boundary, outside the timed region. This is the process
+		// working set including the engine, never a per-widget or VRAM measurement.
+		const auto Memory = FPlatformMemory::GetStats();
+		Row.ProcessMiB = double(Memory.UsedPhysical) / (1024. * 1024.);
+		Row.PeakProcessMiB = double(Memory.PeakUsedPhysical) / (1024. * 1024.);
 		UE_LOG(LogGalleryRun, Display,
-			TEXT("GALLERY RESULT round=%d space=%s motion=%s sweep=%d fps=%.2f mean=%.3f p95=%.3f gpu=%.3f batches=%.1f vertices=%.0f hits=%d/%d"),
+			TEXT("GALLERY RESULT round=%d space=%s motion=%s sweep=%d fps=%.2f mean=%.3f p95=%.3f gpu=%.3f batches=%.1f vertices=%.0f hits=%d/%d processMiB=%.1f peakMiB=%.1f"),
 			C.Round, GalleryTiming::Name(C.Space), GalleryTiming::Name(C.Motion), int32(C.bSweep),
-			Row.Stats.Fps, Row.Stats.FrameMs, Row.Stats.P95, Row.Stats.Gpu, Row.Stats.Batches, Row.Stats.Vertices, SweepHits, PerCaseFrames);
+			Row.Stats.Fps, Row.Stats.FrameMs, Row.Stats.P95, Row.Stats.Gpu, Row.Stats.Batches, Row.Stats.Vertices, SweepHits, PerCaseFrames,
+			Row.ProcessMiB, Row.PeakProcessMiB);
 		if (bBatchRows && Row.BatchFlushes != PerCaseFrames)
 		{
 			Failure(FString::Printf(TEXT("Row batching expected %d flushes, received %d"), PerCaseFrames, Row.BatchFlushes));

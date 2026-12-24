@@ -58,6 +58,8 @@ struct FGalleryResult
 	int32 BatchFlushes;
 	TArray<FGalleryFrame> Frames;
 	FGalleryLiveStats Stats;
+	double ProcessMiB = 0;
+	double PeakProcessMiB = 0;
 };
 
 namespace GalleryTiming

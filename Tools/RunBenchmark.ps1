@@ -176,5 +176,21 @@ foreach ($variant in $variants) {
 }
 if (!$DryRun) {
     & (Join-Path $PSScriptRoot 'NewGalleryReport.ps1') -Directory $folder
+    # With the meter hidden the two processes should render the same deterministic frames.
+    # Keep the full evidence even if a mismatch makes the visual regression check fail.
+    if ($Shots -and $NoHUD -and $Rows -eq 'Both') {
+        $pairs = @(foreach ($shot in (Get-ChildItem -LiteralPath $inventory[0].original -Filter '*.png' -File | Sort-Object Name)) {
+            $other = Join-Path $inventory[1].original $shot.Name
+            $first = (Get-FileHash -LiteralPath $shot.FullName -Algorithm SHA256).Hash
+            $second = (Get-FileHash -LiteralPath $other -Algorithm SHA256).Hash
+            [pscustomobject]@{ capture = $shot.Name; immediate = $first; batched = $second; identical = $first -eq $second }
+        })
+        $pairs | Export-Csv -LiteralPath (Join-Path $folder 'captures.csv') -Encoding utf8
+        $failed = @($pairs | Where-Object { !$_.identical })
+        if ($pairs.Count -ne $spaces.Count * $Rounds * 5 -or $failed.Count) {
+            throw "The upload paths rendered different captures. See $folder\captures.csv."
+        }
+        Write-Host "Verified $($pairs.Count) identical PNG pairs (SHA-256)."
+    }
     Write-Host "Verified $folder"
 }

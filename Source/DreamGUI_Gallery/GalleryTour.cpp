@@ -77,10 +77,23 @@ void FGallerySession::DriveTour()
 
 	// The video has a deterministic clock. The meter is explicitly frozen at the live,
 	// pre-capture sample so that GPU reads and PNG compression never pretend to be gameplay.
-	if (Frame == 82) Shot(TEXT("Screen.png"));
+	// Accumulate a fresh 64-frame interactive window for each clip. Take the still
+	// only after freezing its statistics so that no screenshot readback enters that window.
+	if (Frame == 21 || Frame == 253)
+	{
+		LiveFrames.Reset();
+		HudStats = DreamUIRenderStats::TakeSnapshot(false);
+		NextHud = FPlatformTime::Seconds() + 60.;
+	}
+	if (Frame == 85 || Frame == 317)
+	{
+		UpdateOverlay(true);
+		Shot(Frame == 85 ? TEXT("Screen.png") : TEXT("World.png"));
+	}
 	if (IsRecording())
 	{
 		SetLabel(TEXT("Status"), TEXT("PRE-CAPTURE SAMPLE"));
+		SetLabel(TEXT("Clicks"), FString::Printf(TEXT("%d %s"), Clicks, Clicks == 1 ? TEXT("click") : TEXT("clicks")));
 		SetLabel(TEXT("Info"), TEXT("30 fps replay     /     live stats held"));
 		Shot(FString::Printf(TEXT("Field-%04d.png"), MovieFrame++));
 	}
@@ -99,7 +112,6 @@ void FGallerySession::DriveTour()
 	Control(238, 1555, 782); // wave
 	Control(244, 1790, 851); // tilt
 	Expect(249, bTilt && Motion == EGalleryMotion::Wave, TEXT("tilted wave"));
-	if (Frame == 315) Shot(TEXT("World.png"));
 	Tile(335, 7340);
 	Expect(340, LastHit == 7340 && Clicks == 2, TEXT("projected tilted world button"));
 

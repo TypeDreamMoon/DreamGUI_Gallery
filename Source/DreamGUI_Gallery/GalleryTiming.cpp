@@ -7,6 +7,8 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Misc/EngineVersion.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -118,6 +120,7 @@ bool GalleryTiming::Write(const FString& Directory, const TArray<FGalleryResult>
 	Json->SetStringField(TEXT("configuration"), LexToString(FApp::GetBuildConfiguration()));
 	Json->SetBoolField(TEXT("editorBinary"), WITH_EDITOR != 0);
 	Json->SetBoolField(TEXT("hud"), bHud);
+	Json->SetBoolField(TEXT("autoLayers"), !FParse::Param(FCommandLine::Get(), TEXT("GalleryNoLayers")));
 	Json->SetNumberField(TEXT("width"), Resolution.X);
 	Json->SetNumberField(TEXT("height"), Resolution.Y);
 	Json->SetNumberField(TEXT("buttons"), GalleryLayout::Count);

@@ -14,6 +14,7 @@
 #include "Misc/Guid.h"
 #include "UnrealClient.h"
 #include "RenderingThread.h"
+#include "ProfilingDebugging/MiscTrace.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGalleryRun, Log, All);
 
@@ -50,6 +51,7 @@ void FGallerySession::HandleControls()
 	else if (Key(EKeys::SpaceBar)) Queue(EGalleryAction::Pause);
 	else if (Key(EKeys::W)) Queue(EGalleryAction::Wave);
 	else if (Key(EKeys::S)) Queue(EGalleryAction::Spin);
+	else if (Key(EKeys::C)) Queue(EGalleryAction::Color);
 	else if (Key(EKeys::T)) Queue(EGalleryAction::Tilt);
 	else if (Key(EKeys::H) && !Running())
 	{
@@ -62,6 +64,7 @@ void FGallerySession::HandleControls()
 	{
 		if (Running())
 		{
+			CloseRegion();
 			RetireProbe();
 			Step = EGalleryStep::Interactive;
 			Cases.Reset();
@@ -83,6 +86,7 @@ void FGallerySession::HandleControls()
 	case EGalleryAction::Wave: SelectMotion(EGalleryMotion::Wave); break;
 	case EGalleryAction::Spin: SelectMotion(EGalleryMotion::Spin); break;
 	case EGalleryAction::Still: SelectMotion(EGalleryMotion::Still); break;
+	case EGalleryAction::Color: SelectMotion(EGalleryMotion::Color); break;
 	case EGalleryAction::Pause:
 		if (Motion == EGalleryMotion::Still) SelectMotion(EGalleryMotion::Wave);
 		else bPaused = !bPaused;
@@ -145,6 +149,7 @@ void FGallerySession::BeginComparison()
 		{
 			const EGallerySpace Mode = Modes[(Round % 2) ? I : Modes.Num() - I - 1];
 			Cases.Add({ Mode, EGalleryMotion::Still, false, Round });
+			Cases.Add({ Mode, EGalleryMotion::Color, false, Round });
 			Cases.Add({ Mode, EGalleryMotion::Wave, false, Round });
 			Cases.Add({ Mode, EGalleryMotion::Spin, false, Round });
 			Cases.Add({ Mode, EGalleryMotion::Wave, true, Round });
@@ -154,8 +159,16 @@ void FGallerySession::BeginComparison()
 		RunSize.X, RunSize.Y, Cases.Num(), WarmFrames, PerCaseFrames, *OutputFolder);
 }
 
+void FGallerySession::CloseRegion()
+{
+	if (Region.IsEmpty()) return;
+	TRACE_END_REGION(*Region);
+	Region.Reset();
+}
+
 void FGallerySession::Failure(const FString& Reason)
 {
+	CloseRegion();
 	Error = Reason;
 	Step = EGalleryStep::Failed;
 	RetireProbe();
@@ -281,10 +294,19 @@ void FGallerySession::Advance()
 			Failure(TEXT("Button population or input verification changed during warm-up"));
 			return;
 		}
+		const int32 Drawn = VerifyDrawnFaces();
+		if (Drawn != GalleryLayout::Count)
+		{
+			Failure(FString::Printf(TEXT("Expected %d submitted button faces. Found %d"), GalleryLayout::Count, Drawn));
+			return;
+		}
 		// Frame counters advance on the game thread, batch counters on the render thread.
 		// Fence at both boundaries, outside the timed intervals, to count precisely this window.
 		FlushRenderingCommands();
 		StartStats = DreamUIRenderStats::TakeSnapshot(false);
+		Region = FString::Printf(TEXT("Gallery.%s.%s%s.R%d"), GalleryTiming::Name(Space),
+			GalleryTiming::Name(Motion), C.bSweep ? TEXT(".Input") : TEXT(""), C.Round);
+		TRACE_BEGIN_REGION(*Region);
 		Step = EGalleryStep::Measure;
 		StepFrame = 0;
 		Time = 0;
@@ -297,6 +319,7 @@ void FGallerySession::Advance()
 	{
 		FlushRenderingCommands();
 		const auto EndStats = DreamUIRenderStats::TakeSnapshot(false);
+		CloseRegion();
 		FGalleryResult Row{ C, CanvasCount(), LastBuildMs, VerifiedClicks, SweepHits, MoveTemp(Samples), {} };
 		Row.Stats.Calculate(Row.Frames, StartStats, EndStats);
 		UE_LOG(LogGalleryRun, Display,

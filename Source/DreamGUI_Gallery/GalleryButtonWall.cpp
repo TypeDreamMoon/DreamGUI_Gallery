@@ -8,6 +8,7 @@
 #include "Core/Components/DreamRectBlock.h"
 #include "Core/Components/DreamWidget.h"
 #include "Core/DreamScreenUISubsystem.h"
+#include "Core/DreamUIDrawCall.h"
 #include "Core/DreamUIManager.h"
 #include "Core/DreamUserWidget.h"
 #include "DreamUIBPLibrary.h"
@@ -121,6 +122,7 @@ bool FGallerySession::Start(APlayerController* PC)
 	FString Style;
 	FParse::Value(Args, TEXT("GalleryMotion="), Style);
 	if (Style.Equals(TEXT("spin"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Spin;
+	if (Style.Equals(TEXT("color"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Color;
 	if (Style.Equals(TEXT("still"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Still;
 
 	UWorld* World = Owner.GetWorld();
@@ -224,6 +226,7 @@ void FGallerySession::DropField()
 
 void FGallerySession::Shutdown()
 {
+	CloseRegion();
 	DropField();
 	if (IsValid(Owner.Overlay) && Owner.Overlay->HasRegistered()) Owner.Overlay->DestroyWidget();
 	Owner.Overlay = nullptr;
@@ -328,6 +331,33 @@ int32 FGallerySession::VerifyPopulation() const
 		}
 	}
 	return Valid;
+}
+
+int32 FGallerySession::VerifyDrawnFaces() const
+{
+	// Registration and a non-empty canvas are not sufficient: prove each workload face is
+	// present in the mesh lists rather than counting unrelated instrument-panel vertices.
+	TSet<const UDreamCanvas*> Canvases;
+	TSet<const UDreamVisual*> Faces;
+	for (const FGalleryTile& Tile : Tiles)
+	{
+		const UDreamCanvas* Canvas = Tile.Widget->GetRenderCanvas();
+		if (!Canvas || Canvases.Contains(Canvas)) continue;
+		Canvases.Add(Canvas);
+		for (const FDreamUIDrawCall& Call : Canvas->GetCurrentDrawCalls())
+		{
+			for (const auto& Weak : Call.BatchMeshVisualArray)
+			{
+				if (const auto* Visual = Weak.Get()) Faces.Add(Visual);
+			}
+		}
+	}
+	int32 Matches = 0;
+	for (const FGalleryTile& Tile : Tiles)
+	{
+		Matches += Faces.Remove(Tile.Face);
+	}
+	return Canvases.Num() == CanvasCount() ? Matches : 0;
 }
 
 int32 FGallerySession::CanvasCount() const

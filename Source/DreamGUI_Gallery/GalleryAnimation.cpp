@@ -76,25 +76,29 @@ void FGallerySession::Paint(double Delta)
 	const float Clock = float(Time);
 	const float Drift = .82f * FMath::Sin(Clock * .73f);
 	const bool bSpin = Motion == EGalleryMotion::Spin;
+	const bool bColorOnly = Motion == EGalleryMotion::Color;
 	for (int32 I = 0; I < Tiles.Num(); ++I)
 	{
 		FGalleryTile& Tile = Tiles[I];
-		const float Phase = Tile.Phase - Clock * 1.55f + Drift * (2.f * Tile.Bias - 1.f);
+		const float Phase = bSpin ? Tile.Phase : Tile.Phase - Clock * 1.55f + Drift * (2.f * Tile.Bias - 1.f);
 		float Sine, Cosine;
 		FMath::SinCos(&Sine, &Cosine, Phase);
 		const float Crest = .5f + .5f * Sine;
 		const float Value = .04f + .79f * Crest * Crest + .20f * Tile.Bias;
-		const float Angle = bSpin ? Clock * 145.f + Tile.Phase * 12.f : Tile.Tangent + 43.f * Cosine;
-		const float Size = .63f + .365f * Crest;
-		Tile.Widget->SetRenderTransformAngle(Angle);
-		Tile.Widget->SetRenderScale(FVector(1, Size, Size));
+		if (!bColorOnly || bRepaint)
+		{
+			const float Angle = bSpin ? Clock * 145.f + Tile.Phase * 12.f : Tile.Tangent + 43.f * Cosine;
+			const float Size = bColorOnly ? .95f : .63f + .365f * Crest;
+			Tile.Widget->SetRenderTransformAngle(Angle);
+			Tile.Widget->SetRenderScale(FVector(1, Size, Size));
+		}
 		Tile.Base = Palette[FMath::Clamp(int32(Value * 255.f), 0, 255)];
 		if (bPulse)
 		{
 			const double Distance = FVector2D::Distance(Ripple, GalleryLayout::At(I));
 			if (FMath::Abs(Distance - RippleAge * 850.) < 18.) Tile.Base = FColor(255, 222, 126);
 		}
-		Tile.Face->SetColor(Tile.Base);
+		if (!bSpin || bRepaint || bPulse) Tile.Face->SetColor(Tile.Base);
 	}
 	Highlight(Hovered);
 	if (Pressed != Hovered) Highlight(Pressed);

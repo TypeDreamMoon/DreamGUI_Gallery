@@ -100,7 +100,7 @@ void FGallerySession::BuildOverlay()
 		Box(Layer, 31, 116 + I * 224, 7, 1, Dim);
 	Text(TEXT("Hover"), TEXT("Click a button to send a ripple"), 42, 1045, 576, 19, Soft);
 	Text(TEXT("Clicks"), TEXT("0 clicks"), 638, 1045, 223, 19, Mint, Align::Center, true);
-	Text(NAME_None, TEXT("1 / 2 / 3   SPACE TYPE      SPACE   PAUSE      H   HUD"), 864, 1045, 576, 16, Muted, Align::Right, true);
+	Text(NAME_None, TEXT("1   SCREEN    2   WORLD    3   SPLIT    SPACE   PAUSE    H   HUD"), 864, 1045, 576, 16, Muted, Align::Right, true);
 
 	constexpr double X = 1510, End = 1886, W = End - X;
 	StatusDot = Box(Layer, X, 42, 11, 11, Mint, 5.5f);
@@ -156,9 +156,10 @@ void FGallerySession::BuildOverlay()
 	Control(EGalleryAction::World, TEXT("World"), X+128, 640, 120, 52, 21);
 	Control(EGalleryAction::Split, TEXT("Split"), X+256, 640, 120, 52, 21);
 	Text(NAME_None, TEXT("ANIMATION"), X, 728, W, 17, Muted, Align::Left, true);
-	Control(EGalleryAction::Wave, TEXT("Wave"), X, 756, 120, 52, 21);
-	Control(EGalleryAction::Spin, TEXT("Spin"), X+128, 756, 120, 52, 21);
-	Control(EGalleryAction::Still, TEXT("Still"), X+256, 756, 120, 52, 21);
+	Control(EGalleryAction::Wave, TEXT("Wave"), X, 756, 88, 52, 19);
+	Control(EGalleryAction::Spin, TEXT("Spin"), X+96, 756, 88, 52, 19);
+	Control(EGalleryAction::Color, TEXT("Color"), X+192, 756, 88, 52, 19);
+	Control(EGalleryAction::Still, TEXT("Still"), X+288, 756, 88, 52, 19);
 	Control(EGalleryAction::Pause, TEXT("Pause"), X, 826, 184, 50, 20);
 	Control(EGalleryAction::Tilt, TEXT("Tilt view"), X+192, 826, 184, 50, 20);
 	Control(EGalleryAction::Compare, TEXT("Run comparison     B"), X, 902, W, 66, 23);
@@ -266,7 +267,7 @@ void FGallerySession::UpdateOverlay(bool bForce)
 	}
 	else
 	{
-		SetLabel(TEXT("Hint"), Space == EGallerySpace::Split ? TEXT("Screen + World + Split") : TEXT("Screen + World   /   4 cases each"));
+		SetLabel(TEXT("Hint"), Space == EGallerySpace::Split ? TEXT("Screen + World + Split") : TEXT("Screen + World   /   5 cases each"));
 		SetLabel(TEXT("Info"), FString::Printf(TEXT("Build %.1f ms    /    %d frames per case"), LastBuildMs, PerCaseFrames));
 	}
 	const double Width = FMath::Clamp(376.*Ratio, 0., 376.);

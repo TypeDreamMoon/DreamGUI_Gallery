@@ -23,7 +23,7 @@ struct FGalleryTile
 
 enum class EGalleryAction : uint8
 {
-	Screen, World, Split, Wave, Spin, Still, Pause, Compare, Tilt
+	Screen, World, Split, Wave, Spin, Still, Color, Pause, Compare, Tilt
 };
 
 struct FGalleryPill
@@ -129,6 +129,9 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	void Press(int32 Index, bool bDown);
 	void Highlight(int32 Index);
 	int32 VerifyPopulation() const;
+	int32 VerifyDrawnFaces() const;
+	void CloseRegion();
+	FString Region;
 	int32 CanvasCount() const;
 	void BuildOverlay();
 	void UpdateOverlay(bool bForce = false);

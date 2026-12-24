@@ -16,5 +16,6 @@ enum class EGalleryMotion : uint8
 {
 	Wave,
 	Spin,
-	Still
+	Still,
+	Color
 };

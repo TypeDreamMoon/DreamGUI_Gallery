@@ -35,6 +35,7 @@ const TCHAR* GalleryTiming::Name(EGalleryMotion Value)
 	case EGalleryMotion::Wave: return TEXT("Wave");
 	case EGalleryMotion::Spin: return TEXT("Spin");
 	case EGalleryMotion::Still: return TEXT("Still");
+	case EGalleryMotion::Color: return TEXT("Color");
 	}
 	return TEXT("Unknown");
 }

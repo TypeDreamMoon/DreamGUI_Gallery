@@ -109,6 +109,8 @@ bool FGallerySession::Start(APlayerController* PC)
 	TotalRounds = FMath::Clamp(TotalRounds, 1, 10);
 	OnlyMode.ToLowerInline();
 	bCommandLine = FParse::Param(Args, TEXT("GalleryRun"));
+	bMovie = FParse::Param(Args, TEXT("GalleryMovie"));
+	bTour = !bCommandLine && !GIsEditor && (bMovie || FParse::Param(Args, TEXT("GalleryTour")));
 	bExit = FParse::Param(Args, TEXT("GalleryExit")) && !GIsEditor;
 	bShots = FParse::Param(Args, TEXT("GalleryShots"));
 	bNoLayers = FParse::Param(Args, TEXT("GalleryNoLayers"));
@@ -128,6 +130,16 @@ bool FGallerySession::Start(APlayerController* PC)
 	if (Style.Equals(TEXT("color"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Color;
 	if (Style.Equals(TEXT("still"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Still;
 
+	if (bTour)
+	{
+		Space = EGallerySpace::Screen;
+		Motion = EGalleryMotion::Wave;
+		bTilt = false;
+		bHudVisible = true;
+		PerCaseFrames = 30;
+		WarmFrames = 15;
+		TotalRounds = 1;
+	}
 	UWorld* World = Owner.GetWorld();
 	FActorSpawnParameters Spawn;
 	Spawn.ObjectFlags |= RF_Transient;
@@ -140,7 +152,7 @@ bool FGallerySession::Start(APlayerController* PC)
 	Lens->AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
 	Lens->SetFieldOfView(90.f);
 	PC->SetViewTarget(Camera.Get());
-	PC->SetShowMouseCursor(!bCommandLine);
+	PC->SetShowMouseCursor(!bCommandLine && !bTour);
 	FInputModeGameAndUI Mode;
 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock).SetHideCursorDuringCapture(false);
 	PC->SetInputMode(Mode);
@@ -324,6 +336,7 @@ bool FGallerySession::BuildField()
 		Tiles.Add({ Tile, Face, Phase, 17.f * FMath::Cos(2.1f * X - 1.7f * Y) + 32.f * Y, Bias });
 	}
 	if (Grid) RegisterDreamWidgetHierarchy(Grid);
+	if (Space == EGallerySpace::Screen && IsValid(Owner.Overlay)) Owner.Overlay->SetAsLastSibling();
 	return VerifyPopulation() == Count;
 }
 

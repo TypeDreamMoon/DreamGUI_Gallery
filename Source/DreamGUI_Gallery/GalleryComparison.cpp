@@ -45,6 +45,7 @@ void FGallerySession::HandleControls()
 	if (!Player.IsValid() || (bCommandLine && bExit)) return;
 	auto Key = [&](FKey Button) { return Player->WasInputKeyJustPressed(Button); };
 	if (Key(EKeys::B)) Queue(EGalleryAction::Compare);
+	else if (Key(EKeys::R)) Queue(EGalleryAction::Results);
 	else if (Key(EKeys::One)) Queue(EGalleryAction::Screen);
 	else if (Key(EKeys::Two)) Queue(EGalleryAction::World);
 	else if (Key(EKeys::Three)) Queue(EGalleryAction::Split);
@@ -61,6 +62,12 @@ void FGallerySession::HandleControls()
 	}
 	if (!bAction) return;
 	bAction = false;
+	if (PendingAction == EGalleryAction::Results)
+	{
+		if (Scorecard) ClearScores();
+		else if (Step == EGalleryStep::Done && bHudVisible) ShowScores();
+		return;
+	}
 	if (PendingAction == EGalleryAction::Compare)
 	{
 		if (Running())
@@ -80,6 +87,7 @@ void FGallerySession::HandleControls()
 		return;
 	}
 	if (Running()) return;
+	ClearScores();
 	Step = EGalleryStep::Interactive;
 	switch (PendingAction)
 	{
@@ -128,6 +136,7 @@ void FGallerySession::RetireProbe()
 
 void FGallerySession::BeginComparison()
 {
+	ClearScores();
 	StartSpace = Space;
 	StartMotion = Motion;
 	bRestoreTilt = bTilt;
@@ -204,15 +213,16 @@ void FGallerySession::Complete()
 	Step = EGalleryStep::Done;
 	UE_LOG(LogGalleryRun, Display, TEXT("GALLERY PASS cases=%d duration=%.2fs dir=%s"),
 		Results.Num(), FPlatformTime::Seconds() - StartSeconds, *OutputFolder);
-	bRequestExit = bExit;
+	bRequestExit = bExit && !bTour;
 	ExitCountdown = 4;
-	if (!bExit)
+	if (!bRequestExit)
 	{
 		bTilt = bRestoreTilt;
 		if (Space != StartSpace) SelectSpace(StartSpace);
 		else Resize(Viewport);
 		SelectMotion(StartMotion);
 		bPaused = bRestorePause;
+		if (bHudVisible) ShowScores();
 	}
 	UpdateOverlay(true);
 }
@@ -395,7 +405,7 @@ void FGallerySession::Tick(float Seconds)
 	}
 	HandleControls();
 	const double Now = FPlatformTime::Seconds();
-	if (PreviousTick > 0)
+	if (PreviousTick > 0 && !IsRecording())
 	{
 		const auto Frame = FGalleryFrame::Read((Now - PreviousTick) * 1000., LastUpdateMs);
 		LiveFrames.Add(Frame);
@@ -412,6 +422,7 @@ void FGallerySession::Tick(float Seconds)
 	}
 	PreviousTick = Now;
 	if (Running()) Advance();
-	Paint(Running() ? 1.0 / 60.0 : FMath::Clamp(double(Seconds), 0., .1));
-	UpdateOverlay();
+	Paint(Running() ? 1.0 / 60.0 : IsRecording() ? 1.0 / 30.0 : FMath::Clamp(double(Seconds), 0., .1));
+	if (!IsRecording()) UpdateOverlay();
+	if (bTour && !Running() && !bRequestExit && Step != EGalleryStep::Failed) DriveTour();
 }

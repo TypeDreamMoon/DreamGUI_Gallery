@@ -25,7 +25,7 @@ struct FGalleryTile
 
 enum class EGalleryAction : uint8
 {
-	Screen, World, Split, Wave, Spin, Still, Color, Pause, Compare, Tilt, RowWrites
+	Screen, World, Split, Wave, Spin, Still, Color, Pause, Compare, Tilt, RowWrites, Results
 };
 
 struct FGalleryPill
@@ -78,6 +78,9 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	TArray<UDreamWidget*> History;
 	TWeakObjectPtr<UDreamUIFontData_BaseObject> Bold;
 	UDreamWidget* Progress = nullptr;
+	UDreamWidget* Scorecard = nullptr;
+	void ShowScores();
+	void ClearScores();
 	UDreamRectBlock* StatusDot = nullptr;
 	int32 HoverControl = INDEX_NONE;
 	TArray<FGalleryFrame> LiveFrames;
@@ -100,6 +103,13 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	int32 LastAutoIndex = INDEX_NONE;
 	int32 SweepHits = 0;
 	bool bCommandLine = false;
+	bool bTour = false;
+	bool bMovie = false;
+	int32 TourFrame = 0;
+	int32 MovieFrame = 0;
+	FString TourDirectory;
+	bool IsRecording() const;
+	void DriveTour();
 	bool bExit = false;
 	bool bShots = false;
 	bool bHudVisible = true;

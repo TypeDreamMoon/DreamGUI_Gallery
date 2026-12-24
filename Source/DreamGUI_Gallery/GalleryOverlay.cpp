@@ -186,9 +186,11 @@ void FGallerySession::UpdateOverlay(bool bForce)
 	if (LiveFrames.Num())
 	{
 		LastLive.Calculate(LiveFrames, HudStats, Current);
+		const int32 First = FMath::Max(0, LiveFrames.Num() - History.Num());
+		const int32 Keep = History.Num() - (LiveFrames.Num() - First);
+		if (Plot.Num() > Keep) Plot.RemoveAt(0, Plot.Num() - Keep, EAllowShrinking::No);
+		for (int32 I = First; I < LiveFrames.Num(); ++I) Plot.Add(LiveFrames[I].WallMs);
 		LiveFrames.Reset();
-		if (Plot.Num() >= History.Num()) Plot.RemoveAt(0);
-		Plot.Add(LastLive.FrameMs);
 	}
 	HudStats = Current;
 	if (!bHudVisible) return;
@@ -265,7 +267,7 @@ void FGallerySession::UpdateOverlay(bool bForce)
 	else if (Step == EGalleryStep::Done)
 	{
 		Ratio = 1;
-		SetLabel(TEXT("Hint"), TEXT("Saved to  Saved/Benchmarks"));
+		SetLabel(TEXT("Hint"), TEXT("R    /    Show or hide results"));
 		SetLabel(TEXT("Info"), FPaths::GetCleanFilename(OutputFolder));
 	}
 	else if (Step == EGalleryStep::Failed)
@@ -282,4 +284,73 @@ void FGallerySession::UpdateOverlay(bool bForce)
 	Progress->SetShown(Width > 0);
 	Progress->SetWidth(FMath::Max(1., Width));
 	Progress->SetAnchoredPosition(FVector2D(1510 + Width*.5 - 960., 540. - 990.));
+}
+
+void FGallerySession::ClearScores()
+{
+	if (IsValid(Scorecard) && Scorecard->HasRegistered()) Scorecard->DestroyWidget();
+	Scorecard = nullptr;
+}
+
+void FGallerySession::ShowScores()
+{
+	using namespace GalleryUI;
+	using Align = EDreamUITextParagraphHorizontalAlign;
+	if (!Owner.Overlay || Scorecard || Results.IsEmpty()) return;
+	Scorecard = AddNode(Owner.Overlay, 0, 0, GalleryLayout::DesignW, GalleryLayout::DesignH);
+	auto* Shield = Box(Scorecard, 42, 116, 1400, 896, FColor(6, 11, 22, 183));
+	Shield->SetRaycastTarget(true);
+	const TWeakPtr<FGallerySession> Weak = AsShared();
+	Shield->GetWidget()->AddComponent<UUIEventTrigger>()->GetOnPointerClickEvent().AddLambda(
+		[Weak](UDreamPointerEventData*) { if (auto S = Weak.Pin()) S->Queue(EGalleryAction::Results); });
+	Box(Scorecard, 122, 204, 1240, 720, Divider, 20);
+	Box(Scorecard, 124, 206, 1236, 716, Navy, 18);
+	auto Label = [&](const FString& Value, double X, double Y, double Width, float Size, FColor Ink, bool bHeavy = false, bool bRight = false)
+	{
+		auto* Text = AddNode(Scorecard, X, Y-Size*.72, Width, Size*1.44)->CreateNewVisual<UDreamText>();
+		Text->SetRaycastTarget(false);
+		Text->SetFontSize(Size);
+		if (bHeavy && Bold.IsValid()) Text->SetFont(Bold.Get());
+		Text->SetParagraphHorizontalAlignment(bRight ? Align::Right : Align::Left);
+		Text->SetColor(Ink);
+		Text->SetText(FText::FromString(Value));
+	};
+	Label(TEXT("Run results"), 173, 270, 484, 44, Main, true);
+	Label(FString::Printf(TEXT("%d frames   /   %s uploads   /   Round %d"), PerCaseFrames,
+		bBatchRows ? TEXT("Batched") : TEXT("Immediate"), TotalRounds), 559, 273, 752, 21, Soft, false, true);
+	Label(TEXT("WORKLOAD"), 173, 366, 220, 18, Muted, true);
+	const TCHAR* Names[] = {TEXT("Still"), TEXT("Color"), TEXT("Wave"), TEXT("Spin"), TEXT("Wave + pointer")};
+	const EGalleryMotion MotionOrder[] = { EGalleryMotion::Still, EGalleryMotion::Color, EGalleryMotion::Wave,
+		EGalleryMotion::Spin, EGalleryMotion::Wave };
+	for (int32 Row = 0; Row < 5; ++Row)
+	{
+		Box(Scorecard, 173, 401 + 82*Row, 1138, 1, Divider);
+		Label(Names[Row], 173, 441 + 82*Row, 240, 24, Soft, true);
+	}
+	TArray<EGallerySpace> Modes;
+	for (const FGalleryResult& Result : Results)
+		if (Result.Workload.Round == TotalRounds) Modes.AddUnique(Result.Workload.Space);
+	Modes.Sort([](EGallerySpace A, EGallerySpace B) { return int32(A) < int32(B); });
+	const double Col = 870. / Modes.Num();
+	for (int32 Index = 0; Index < Modes.Num(); ++Index)
+	{
+		const double Right = 1311. - (Modes.Num()-Index-1)*Col;
+		Label(GalleryTiming::Name(Modes[Index]), Right-Col, 341, Col, 25, Main, true, true);
+		Label(TEXT("FPS     /     P95 ms"), Right-Col, 375, Col, 17, Muted, false, true);
+		for (int32 Row = 0; Row < 5; ++Row)
+		{
+			const FGalleryResult* Match = Results.FindByPredicate([&](const FGalleryResult& Result)
+			{
+				const FGalleryCase& C = Result.Workload;
+				return C.Round == TotalRounds && C.Space == Modes[Index] && C.Motion == MotionOrder[Row] && C.bSweep == (Row == 4);
+			});
+			if (!Match) continue;
+			Label(FString::Printf(TEXT("%.1f"), Match->Stats.Fps), Right-Col, 441 + 82*Row, Col-130, 28, Mint, true, true);
+			Label(FString::Printf(TEXT("%.2f"), Match->Stats.P95), Right-122, 441 + 82*Row, 122, 24, Main, false, true);
+		}
+	}
+	Box(Scorecard, 173, 811, 1138, 1, Divider);
+	Label(TEXT("Full CSV + JSON in Saved/Benchmarks"), 173, 866, 690, 21, Muted);
+	Label(TEXT("Click to close     /     R"), 863, 866, 448, 21, Mint, true, true);
+	RegisterDreamWidgetHierarchy(Scorecard);
 }

@@ -38,7 +38,7 @@ git -C Plugins/DreamGUI switch --detach 0a8ffba7c
 | --- | --- |
 | `1` Screen | 屏幕空间，矩阵挂在玩家屏幕画布下 |
 | `2` World | 世界空间，共用一个 WorldSpace_DreamUI 根画布 |
-| `3` Split | 世界空间，10,000 个独立根画布，共用一个场景锚点。此项会明显变慢 |
+| `3` Split | 世界空间，10,000 个独立根画布，共用一个场景锚点。此项内存需求高，见下方说明 |
 | `W` / `S` / `C` | 波浪、旋转、纯颜色动画 |
 | Still / 空格 | 静止画面或暂停、继续当前动画 |
 | 点击矩阵 | 独立按钮回调，触发以该按钮为圆心的扩散波 |
@@ -49,6 +49,8 @@ git -C Plugins/DreamGUI switch --detach 0a8ffba7c
 | `R` | 在对比完成后显示或收起结果表。点击表格也能关闭，切换场景或动画后可查磁盘上的报告 |
 
 每格都是一个运行时 `UDreamWidget`，有独立的 `UDreamRectBlock` 外观、`UUIButton` 按钮行为和悬停、按压、点击回调。按钮总数是 125 × 80。右侧控件使用独立的事件组件。三个布局都使用相同的矩阵坐标和颜色函数。
+
+**Split 的内存开销**　普通对比只用 Screen 和 World。Split 是极限测试，每个按钮独占一张画布。当前插件为每张画布预留裁剪纹理，10,000 张的 CPU 像素副本合计约 4.88 GiB，另有图形资源与引擎本身的占用。若机器内存紧张，保留默认的 `-Space Both` 即可。
 
 ![世界空间透视与仪表](Docs/World.png)
 
@@ -69,6 +71,8 @@ pwsh -NoProfile -File .\Tools\RunBenchmark.ps1 -Executable 'D:\Gallery\Windows\D
 脚本复核实际点击、采样帧数、画布数量、分位数、帧率与绘制几何。通过后打开项目 `Saved/Comparisons/<批次>/index.html` 查看交互报告，或查看 `comparison.md`。每个子目录提供 `frames.csv`、`summary.csv`、`report.json` 和日志。游戏内按 B 产生的独立记录在游戏自身 `Saved/Benchmarks/<时间戳>/` 下。
 
 HTML 可切换负载、上传方式、画布以及 60 / 90 / 120 Hz 帧预算。展开「查看各轮波动与构建开销」可以看到逐轮 FPS、P95 和按钮树构建时间。每个预算百分比代表实测帧中不超过对应时间上限的比例，显示器无需使用对应刷新率。
+
+第二轮反向遍历空间，前一轮结尾和后一轮开头的相同布局会复用画布，同时重新做点击和绘制校验。构建时间沿用上一次创建按钮树的读数。切出 Split 时，独立游戏在帧末请求一次垃圾回收。Windows 上的 `processMiB` 和 `peakProcessMiB` 记录采样结束时的进程工作集和启动以来的工作集峰值，包含引擎本身。
 
 ### 回放与交互检查
 

@@ -1,0 +1,67 @@
+#pragma once
+
+#include "GalleryTypes.h"
+#include "DreamUIRender/DreamUIRenderStats.h"
+
+struct FGalleryCase
+{
+	EGallerySpace Space;
+	EGalleryMotion Motion;
+	bool bSweep;
+	int32 Round;
+};
+
+struct FGalleryFrame
+{
+	double WallMs = 0;
+	double AnimationMs = 0;
+	double GameMs = 0;
+	double RenderMs = 0;
+	double GpuMs = 0;
+
+	static FGalleryFrame Read(double Wall, double Animation);
+};
+
+struct FGalleryLiveStats
+{
+	double Fps = 0;
+	double FrameMs = 0;
+	double P50 = 0;
+	double P95 = 0;
+	double P99 = 0;
+	double Worst = 0;
+	double Animation = 0;
+	double Game = 0;
+	double Render = 0;
+	double Gpu = 0;
+	int32 GpuSamples = 0;
+	double Batches = 0;
+	double Vertices = 0;
+	double ManagerTick = 0;
+	double Submit = 0;
+	double Record = 0;
+	double UploadKiB = 0;
+
+	void Calculate(const TArray<FGalleryFrame>& Frames, const DreamUIRenderStats::FSnapshot& Begin,
+		const DreamUIRenderStats::FSnapshot& End);
+};
+
+struct FGalleryResult
+{
+	FGalleryCase Workload;
+	int32 Canvases;
+	double BuildMs;
+	int32 ProbeClicks;
+	int32 SweepHits;
+	TArray<FGalleryFrame> Frames;
+	FGalleryLiveStats Stats;
+};
+
+namespace GalleryTiming
+{
+	const TCHAR* Name(EGallerySpace Value);
+	const TCHAR* Name(EGalleryMotion Value);
+	double Percentile(const TArray<double>& Sorted, double Fraction);
+	bool Write(const FString& Directory, const TArray<FGalleryResult>& Results, FIntPoint Resolution,
+		int32 Warmup, int32 FrameCount, bool bHud, const FString& Failure);
+}

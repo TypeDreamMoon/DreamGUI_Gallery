@@ -150,7 +150,7 @@ void FGallerySession::BuildOverlay()
 		auto* Label = Text(NAME_None, Caption, Left, Top + Height*.5, Width, Size, Soft, Align::Center, true);
 		Pills.Add({Action, Face, Label});
 	};
-	Control(EGalleryAction::RowWrites, TEXT("Batched uploads    U"), 790, 26, 242, 44, 18);
+	Control(EGalleryAction::RowWrites, TEXT("Batched uploads    U"), 773, 26, 235, 44, 18);
 	Text(NAME_None, TEXT("RENDER SPACE"), X, 611, 240, 17, Muted, Align::Left, true);
 	Text(TEXT("Canvas"), TEXT("1 canvas"), X+135, 611, 241, 17, Mint, Align::Right);
 	Control(EGalleryAction::Screen, TEXT("Screen"), X, 640, 120, 52, 21);
@@ -252,7 +252,7 @@ void FGallerySession::UpdateOverlay(bool bForce)
 			Hovered + 1, Hovered / GalleryLayout::Columns + 1, Hovered % GalleryLayout::Columns + 1));
 	else SetLabel(TEXT("Hover"), TEXT("Click a button to send a ripple"));
 	SetLabel(TEXT("Clicks"), bActive ? FString::Printf(TEXT("%d / 5 verified"), VerifiedClicks) :
-		FString::Printf(TEXT("%d clicks"), Clicks));
+		FString::Printf(TEXT("%d %s"), Clicks, Clicks == 1 ? TEXT("click") : TEXT("clicks")));
 
 	double Ratio = 0;
 	if (bActive && Cases.IsValidIndex(CaseIndex))

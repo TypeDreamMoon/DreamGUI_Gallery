@@ -30,8 +30,8 @@ void FGallerySession::Click(int32 Index)
 {
 	if (!bFieldBuilt || !Tiles.IsValidIndex(Index)) return;
 	LastHit = Index;
+	if (Running()) { ++CheckClicks; return; }
 	++Clicks;
-	if (Running()) return;
 	Ripple = GalleryLayout::At(Index);
 	RippleAge = 0;
 	NextHud = 0;

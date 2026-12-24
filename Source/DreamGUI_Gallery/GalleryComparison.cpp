@@ -112,9 +112,16 @@ void FGallerySession::HandleControls()
 		}
 		break;
 	case EGalleryAction::Tilt:
-		if (Space == EGallerySpace::Screen) SelectSpace(EGallerySpace::World);
-		bTilt = !bTilt;
-		Resize(Viewport);
+		if (Space == EGallerySpace::Screen)
+		{
+			bTilt = true;
+			SelectSpace(EGallerySpace::World);
+		}
+		else
+		{
+			bTilt = !bTilt;
+			Resize(Viewport);
+		}
 		break;
 	default: break;
 	}
@@ -148,7 +155,7 @@ void FGallerySession::BeginComparison()
 	Cases.Reset();
 	CaseIndex = 0;
 	CapturedCase = INDEX_NONE;
-	Clicks = 0;
+	CheckClicks = 0;
 	Time = 0;
 	RippleAge = 99;
 	bPaused = bTilt = false;
@@ -280,7 +287,7 @@ void FGallerySession::Advance()
 		switch (LocalFrame % 4)
 		{
 		case 0:
-			LastProbeClicks = Clicks;
+			LastProbeClicks = CheckClicks;
 			LastHit = INDEX_NONE;
 			Input->MovePointer(TestPointer, Position);
 			break;
@@ -288,7 +295,7 @@ void FGallerySession::Advance()
 			Input->QueuePointerButton(TestPointer, Position, LocalFrame % 4 == 1, EDreamUIMouseButtonType::Left, false);
 			break;
 		case 3:
-			if (LastHit != Index || Clicks != LastProbeClicks + 1)
+			if (LastHit != Index || CheckClicks != LastProbeClicks + 1)
 			{
 				Failure(FString::Printf(TEXT("%s probe %d expected %d, clicked %d (hover %d) at %.1f,%.1f"),
 					GalleryTiming::Name(Space), Probe, Index, LastHit, Hovered, Position.X, Position.Y));

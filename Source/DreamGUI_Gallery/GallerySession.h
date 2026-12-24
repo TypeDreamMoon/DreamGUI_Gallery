@@ -100,6 +100,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	int32 WarmFrames = 0;
 	int32 VerifiedClicks = 0;
 	int32 LastProbeClicks = 0;
+	int32 CheckClicks = 0;
 	int32 LastAutoIndex = INDEX_NONE;
 	int32 SweepHits = 0;
 	bool bCommandLine = false;

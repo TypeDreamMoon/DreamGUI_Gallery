@@ -199,7 +199,7 @@ void FGallerySession::Resize(FIntPoint Pixels)
 	const double Factor = Fit(Pixels) * DesignW / Pixels.X;
 	const FVector2D Offset = Centre() * Factor;
 	const bool Tilted = bTilt && Space != EGallerySpace::Screen;
-	const double Scale = Factor * (Tilted ? 0.74 : 1.0);
+	const double Scale = Factor * (Tilted ? 0.69 : 1.0);
 	const FRotator Rotation = Tilted ? FRotator(7, 19, -4) : FRotator::ZeroRotator;
 	Owner.SetActorTransform(FTransform(Rotation, FVector(DesignW * .5, Offset.X, Offset.Y), FVector(Scale)));
 }

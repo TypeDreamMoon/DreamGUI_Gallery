@@ -1,6 +1,10 @@
 #include "GallerySession.h"
 
 #include "Core/Components/DreamWidget.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
+#include "InputKeyEventArgs.h"
 #include "Event/DreamBaseEventData.h"
 #include "Event/DreamUIInputUser.h"
 #include "GameFramework/PlayerController.h"
@@ -117,7 +121,30 @@ void FGallerySession::DriveTour()
 	Control(488, 1560, 660); // screen
 	Expect(497, Space == EGallerySpace::Screen && VerifyDrawnFaces() == GalleryLayout::Count, TEXT("back to one canvas"));
 
-	if (Frame == 500 && Error.IsEmpty())
+	// Route shortcuts through the viewport after the mouse test. This also guards input
+	// focus on a freshly revealed grid and checks that the probes did not count as player clicks.
+	auto Key = [&](int32 At, const FKey& Code)
+	{
+		if (Frame != At && Frame != At+1) return;
+		auto* Client = Owner.GetWorld()->GetGameViewport();
+		if (!Client || !Client->Viewport) { Failure(TEXT("No game viewport")); return; }
+		const FInputDeviceId Device = IPlatformInputDeviceMapper::Get().GetDefaultInputDevice();
+		Client->InputKey(FInputKeyEventArgs(Client->Viewport, Device, Code,
+			Frame == At ? IE_Pressed : IE_Released, Frame == At ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+	};
+	Expect(498, Clicks == 3, TEXT("workload probes excluded from viewer clicks"));
+	Key(499, EKeys::H);
+	Expect(503, !bHudVisible, TEXT("hide HUD shortcut"));
+	Key(504, EKeys::H);
+	Expect(509, bHudVisible, TEXT("restore HUD shortcut"));
+	Key(510, EKeys::SpaceBar);
+	Expect(514, Motion == EGalleryMotion::Wave && !bPaused, TEXT("resume from still shortcut"));
+	Key(515, EKeys::SpaceBar);
+	Expect(519, bPaused, TEXT("pause shortcut"));
+	Key(520, EKeys::T);
+	Expect(525, bTilt && Space == EGallerySpace::World, TEXT("tilt from screen shortcut"));
+
+	if (Frame == 527 && Error.IsEmpty())
 	{
 		RetireProbe();
 		if (bMovie && MovieFrame != 240) { Failure(TEXT("Incomplete movie capture")); return; }

@@ -78,7 +78,8 @@ void FGallerySession::HandleControls()
 			Cases.Reset();
 			Samples.Reset();
 			bTilt = bRestoreTilt;
-			SelectSpace(StartSpace);
+			if (Space != StartSpace) SelectSpace(StartSpace);
+			else Resize(Viewport);
 			SelectMotion(StartMotion);
 			bPaused = bRestorePause;
 		}
@@ -246,12 +247,22 @@ void FGallerySession::Advance()
 		Time = 0;
 		RippleAge = 99;
 		SelectMotion(C.Motion);
-		const bool Change = !bFieldBuilt || Space != C.Space || CaseIndex == 0 ||
-			Cases[CaseIndex - 1].Round != C.Round;
-		if (Change)
+		const bool bBuild = !bFieldBuilt || Space != C.Space;
+		if (bBuild || CaseIndex == 0 || Cases[CaseIndex - 1].Round != C.Round)
 		{
-			SelectSpace(C.Space);
-			if (Step == EGalleryStep::Failed) return;
+			if (bBuild)
+			{
+				SelectSpace(C.Space);
+				if (Step == EGalleryStep::Failed) return;
+			}
+			else
+			{
+				// Reverse-order rounds touch the same layout twice in a row. Re-probe it
+				// without allocating a second set of 10,000 live canvas texture pairs.
+				Resize(Viewport);
+				UE_LOG(LogGalleryRun, Display, TEXT("GALLERY REUSE round=%d space=%s canvases=%d"),
+					C.Round, GalleryTiming::Name(Space), CanvasCount());
+			}
 			VerifiedClicks = 0;
 			Step = EGalleryStep::Check;
 		}

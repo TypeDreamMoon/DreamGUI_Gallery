@@ -12,6 +12,7 @@
 #include "Core/DreamUIManager.h"
 #include "Core/DreamUserWidget.h"
 #include "DreamUIBPLibrary.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Event/DreamUIInputSubsystem.h"
 #include "Event/DreamUIInputUser.h"
@@ -206,7 +207,15 @@ void FGallerySession::Resize(FIntPoint Pixels)
 
 void FGallerySession::SelectSpace(EGallerySpace NewSpace)
 {
+	const bool bRetiringSplit = bFieldBuilt && Space == EGallerySpace::Split;
 	DropField();
+	if (bRetiringSplit && GEngine && !GIsEditor)
+	{
+		// Each independent canvas owns its own clip and property textures. Request the
+		// standalone game's next end-of-frame purge before the new layout warms up.
+		// Never ask PIE to collect other editor worlds on behalf of this sample.
+		GEngine->ForceGarbageCollection(true);
+	}
 	Space = NewSpace;
 	Resize(Viewport);
 	const double Start = FPlatformTime::Seconds();

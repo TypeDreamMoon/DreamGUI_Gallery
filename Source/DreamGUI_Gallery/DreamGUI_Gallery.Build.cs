@@ -1,0 +1,14 @@
+using UnrealBuildTool;
+
+public class DreamGUI_Gallery : ModuleRules
+{
+	public DreamGUI_Gallery(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
+		PrivateDependencyModuleNames.AddRange(new[] {
+			"DreamGUI", "DreamGUIInput", "DreamGUIControls", "DreamGUIRenderer",
+			"RHI", "RenderCore", "Json", "ApplicationCore", "Slate", "SlateCore"
+		});
+	}
+}

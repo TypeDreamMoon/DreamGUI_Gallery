@@ -1,0 +1,25 @@
+# Unreal and the local editor
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/LocalDerivedDataCache/
+/Build/Receipts/
+/.vs/
+/.idea/
+/.vscode/
+*.sln
+*.slnx
+*.VC.db
+*.suo
+*.user
+*.opensdf
+# Local runs, work notes and distribution archives
+/.tmp/
+/Artifacts/
+Plan/
+Idea/
+*.local.ps1
+*.pfx
+*.keystore
+.env

@@ -1,0 +1,3 @@
+[submodule "DreamGUI"]
+	path = Plugins/DreamGUI
+	url = https://github.com/TypeDreamMoon/DreamGUI.git

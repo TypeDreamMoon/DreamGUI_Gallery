@@ -78,6 +78,7 @@ function Confirm-GalleryRun {
     }
     $seen = @{}
     $offset = 0
+    $peak = 0.0
     foreach ($case in $report.results) {
         $key = "$($case.round)/$($case.space)/$($case.motion)/$($case.sweep)"
         if ($seen.ContainsKey($key) -or $case.round -lt 1 -or $case.round -gt $Rounds -or
@@ -89,6 +90,16 @@ function Confirm-GalleryRun {
             $case.vertices -lt 40000 -or $case.batches -lt $canvasCount -or
             $case.sweepHits -ne ([int]$case.sweep * $Frames) -or
             $case.rowBatchFlushes -ne ([int]$report.rowBatching * $Frames)) { throw "Incomplete workload $key." }
+        if ($case.PSObject.Properties['processMiB']) {
+            $line = $compact[$seen.Count - 1]
+            if ($case.processMiB -le 0 -or $case.peakProcessMiB -lt $case.processMiB -or
+                $case.peakProcessMiB -lt $peak -or
+                [Math]::Abs([double]$line.process_mib - $case.processMiB) -gt .0051 -or
+                [Math]::Abs([double]$line.peak_process_mib - $case.peakProcessMiB) -gt .0051) {
+                throw "Invalid process memory sample in $key."
+            }
+            $peak = $case.peakProcessMiB
+        }
         $samples = [double[]]::new($Frames)
         $sum = 0.0
         for ($i = 0; $i -lt $Frames; $i++) {
@@ -152,6 +163,10 @@ foreach ($variant in $variants) {
     $json = Get-Item -LiteralPath (Join-Path $sourceDir 'report.json')
     if ($json.LastWriteTimeUtc -lt $started) { throw "Stale report in $sourceDir" }
     $data = Confirm-GalleryRun -Source $sourceDir -Variant $variant
+    if ($data.results[0].PSObject.Properties['processMiB']) {
+        $reused = @($lines | Where-Object { $_ -match 'GALLERY REUSE round=' })
+        if ($reused.Count -ne ($Rounds - 1)) { throw 'Expected the last layout to be reused on each change of round.' }
+    }
     foreach ($file in 'summary.csv','report.json','frames.csv') {
         Copy-Item -LiteralPath (Join-Path $sourceDir $file) -Destination (Join-Path $dest $file)
     }

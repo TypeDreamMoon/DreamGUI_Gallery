@@ -66,7 +66,12 @@ foreach ($run in $runs) {
                 build=($selected.buildMs | Measure-Object -Average).Average
                 changes=($selected.dataTextureUpdates | Measure-Object -Average).Average
                 byRound=@($selected | ForEach-Object {
-                    [ordered]@{ round=$_.round; fps=$_.fps; p95=$_.p95Ms }
+                    $detail = [ordered]@{ round=$_.round; fps=$_.fps; p95=$_.p95Ms }
+                    if ($_.PSObject.Properties['processMiB'] -and $_.PSObject.Properties['peakProcessMiB']) {
+                        $detail.gib = $_.processMiB / 1024.0
+                        $detail.peak = $_.peakProcessMiB / 1024.0
+                    }
+                    $detail
                 })
                 gt=($selected.gameMs | Measure-Object -Average).Average
                 rt=($selected.renderMs | Measure-Object -Average).Average

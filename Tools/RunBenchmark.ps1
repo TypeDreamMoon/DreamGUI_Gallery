@@ -174,4 +174,7 @@ foreach ($variant in $variants) {
     Set-Content -LiteralPath (Join-Path $folder 'comparison.md') -Value $summary -Encoding utf8
     ConvertTo-Json -InputObject $inventory -Depth 3 | Set-Content -LiteralPath (Join-Path $folder 'runs.json') -Encoding utf8
 }
-if (!$DryRun) { Write-Host "Verified $folder" }
+if (!$DryRun) {
+    & (Join-Path $PSScriptRoot 'NewGalleryReport.ps1') -Directory $folder
+    Write-Host "Verified $folder"
+}

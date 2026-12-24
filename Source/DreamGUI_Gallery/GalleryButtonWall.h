@@ -39,6 +39,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Gallery", meta = (ClampMin = "5", ClampMax = "1200"))
 	int32 WarmupFrames = 45;
 
+	/** Batch writes to DreamGUI's existing world-owned rectangle texture across this gallery's canvas update. */
+	UPROPERTY(EditAnywhere, Category = "Gallery")
+	bool bBatchRectWrites = true;
+
 	/** Display a perspective tilt in the interactive viewer. Automated measurements are front-on. */
 	UPROPERTY(EditAnywhere, Category = "Gallery")
 	bool bTiltWorld = false;

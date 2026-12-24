@@ -6,6 +6,8 @@
 
 class ACameraActor;
 class UDreamCanvas;
+class UDreamUIManagerWorldSubsystem;
+class UDreamUIDataAsTexture;
 class UDreamRectBlock;
 class UDreamText;
 class UDreamUIInputUser;
@@ -23,7 +25,7 @@ struct FGalleryTile
 
 enum class EGalleryAction : uint8
 {
-	Screen, World, Split, Wave, Spin, Still, Color, Pause, Compare, Tilt
+	Screen, World, Split, Wave, Spin, Still, Color, Pause, Compare, Tilt, RowWrites
 };
 
 struct FGalleryPill
@@ -55,6 +57,8 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	EGalleryMotion Motion = EGalleryMotion::Wave;
 	bool bReady = false;
 	bool bPaused = false;
+	bool bRestorePause = false;
+	bool bRestoreTilt = false;
 	bool bTilt = false;
 	bool bRepaint = false;
 	int32 Hovered = INDEX_NONE;
@@ -100,6 +104,18 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	bool bShots = false;
 	bool bHudVisible = true;
 	bool bNoLayers = false;
+	bool bBatchRows = false;
+	bool bOpenedBatch = false;
+	int32 FlushCount = 0;
+	int32 FlushAtStart = 0;
+	TWeakObjectPtr<UDreamUIManagerWorldSubsystem> Manager;
+	TWeakObjectPtr<UDreamUIDataAsTexture> RowsBuffer;
+	FDelegateHandle BatchBegin;
+	FDelegateHandle BatchEnd;
+	void SetupRowBatching();
+	void StopRowBatching();
+	void BeginRows();
+	void EndRows(UWorld* World, ELevelTick TickType, float DeltaSeconds);
 	bool bFieldBuilt = false;
 	bool bRequestExit = false;
 	int32 ExitCountdown = 0;

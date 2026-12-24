@@ -101,6 +101,8 @@ void FGalleryLiveStats::Calculate(const TArray<FGalleryFrame>& Frames,
 	Batches = Counter(ECounter::BatchesRecorded);
 	Vertices = Counter(ECounter::VerticesRecorded);
 	UploadKiB = Counter(ECounter::UploadedBytes) / 1024.0;
+	ChangedRows = Counter(ECounter::DataTextureUpdates);
+	SectionPatches = Counter(ECounter::SectionPatches);
 	ManagerTick = Stage(EStage::ManagerTick);
 	Submit = Stage(EStage::DrawCallSubmit);
 	Record = Stage(EStage::RenderRecord);
@@ -121,6 +123,7 @@ bool GalleryTiming::Write(const FString& Directory, const TArray<FGalleryResult>
 	Json->SetStringField(TEXT("configuration"), LexToString(FApp::GetBuildConfiguration()));
 	Json->SetBoolField(TEXT("editorBinary"), WITH_EDITOR != 0);
 	Json->SetBoolField(TEXT("hud"), bHud);
+	Json->SetBoolField(TEXT("rowBatching"), Results.Num() > 0 && Results[0].BatchFlushes > 0);
 	Json->SetBoolField(TEXT("autoLayers"), !FParse::Param(FCommandLine::Get(), TEXT("GalleryNoLayers")));
 	Json->SetNumberField(TEXT("width"), Resolution.X);
 	Json->SetNumberField(TEXT("height"), Resolution.Y);
@@ -129,14 +132,14 @@ bool GalleryTiming::Write(const FString& Directory, const TArray<FGalleryResult>
 	Json->SetNumberField(TEXT("rows"), GalleryLayout::Rows);
 	Json->SetNumberField(TEXT("warmupFrames"), Warmup);
 	Json->SetNumberField(TEXT("sampleFrames"), FrameCount);
-	for (const TCHAR* CVar : {TEXT("r.VSync"), TEXT("t.MaxFPS"), TEXT("r.ScreenPercentage"), TEXT("r.DreamUI.WorldRayIndex")})
+	for (const TCHAR* CVar : {TEXT("r.VSync"), TEXT("t.MaxFPS"), TEXT("r.ScreenPercentage"), TEXT("r.DreamUI.WorldRayIndex"), TEXT("r.DreamUI.RenderLayers")})
 	{
 		if (const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(CVar))
 			Json->SetNumberField(CVar, Var->GetFloat());
 	}
 	Json->SetStringField(TEXT("method"), TEXT("Wall intervals between actor ticks. Nearest-rank percentiles. CPU and GPU timings can overlap. Zero GPU samples are unavailable."));
 	FString Csv = TEXT("round,space,motion,sweep,frame,wall_ms,animation_ms,game_ms,render_ms,gpu_ms\n");
-	FString Summary = TEXT("round,space,canvases,motion,sweep,fps,mean_ms,p50_ms,p95_ms,p99_ms,worst_ms,animation_ms,game_ms,render_ms,gpu_ms,batches,vertices,upload_kib,manager_ms,submit_ms,record_ms,build_ms,probe_clicks,sweep_hits\n");
+	FString Summary = TEXT("round,space,canvases,motion,sweep,fps,mean_ms,p50_ms,p95_ms,p99_ms,worst_ms,animation_ms,game_ms,render_ms,gpu_ms,batches,vertices,upload_kib,manager_ms,submit_ms,record_ms,build_ms,probe_clicks,sweep_hits,row_batch_flushes,texture_updates,section_patches\n");
 	TArray<TSharedPtr<FJsonValue>> Rows;
 	for (const FGalleryResult& Result : Results)
 	{
@@ -151,6 +154,9 @@ bool GalleryTiming::Write(const FString& Directory, const TArray<FGalleryResult>
 		Row->SetNumberField(TEXT("frames"), Result.Frames.Num());
 		Row->SetNumberField(TEXT("probeClicks"), Result.ProbeClicks);
 		Row->SetNumberField(TEXT("sweepHits"), Result.SweepHits);
+		Row->SetNumberField(TEXT("rowBatchFlushes"), Result.BatchFlushes);
+		Row->SetNumberField(TEXT("dataTextureUpdates"), S.ChangedRows);
+		Row->SetNumberField(TEXT("sectionPatches"), S.SectionPatches);
 		Row->SetNumberField(TEXT("buildMs"), Result.BuildMs);
 		Row->SetNumberField(TEXT("fps"), S.Fps);
 		Row->SetNumberField(TEXT("meanMs"), S.FrameMs);
@@ -171,11 +177,11 @@ bool GalleryTiming::Write(const FString& Directory, const TArray<FGalleryResult>
 		Row->SetNumberField(TEXT("submitMs"), S.Submit);
 		Row->SetNumberField(TEXT("recordMs"), S.Record);
 		Rows.Add(MakeShared<FJsonValueObject>(Row));
-		Summary += FString::Printf(TEXT("%d,%s,%d,%s,%d,%.4f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%s,%.2f,%.2f,%.2f,%.5f,%.5f,%.5f,%.3f,%d,%d\n"),
+		Summary += FString::Printf(TEXT("%d,%s,%d,%s,%d,%.4f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%s,%.2f,%.2f,%.2f,%.5f,%.5f,%.5f,%.3f,%d,%d,%d,%.3f,%.3f\n"),
 			Case.Round, Name(Case.Space), Result.Canvases, Name(Case.Motion), int32(Case.bSweep),
 			S.Fps, S.FrameMs, S.P50, S.P95, S.P99, S.Worst, S.Animation, S.Game, S.Render,
 			S.GpuSamples ? *FString::Printf(TEXT("%.5f"), S.Gpu) : TEXT(""), S.Batches, S.Vertices, S.UploadKiB,
-			S.ManagerTick, S.Submit, S.Record, Result.BuildMs, Result.ProbeClicks, Result.SweepHits);
+			S.ManagerTick, S.Submit, S.Record, Result.BuildMs, Result.ProbeClicks, Result.SweepHits, Result.BatchFlushes, S.ChangedRows, S.SectionPatches);
 		for (int32 Index = 0; Index < Result.Frames.Num(); ++Index)
 		{
 			const auto& Frame = Result.Frames[Index];

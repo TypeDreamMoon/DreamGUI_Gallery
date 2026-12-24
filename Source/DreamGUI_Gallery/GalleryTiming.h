@@ -41,6 +41,8 @@ struct FGalleryLiveStats
 	double Submit = 0;
 	double Record = 0;
 	double UploadKiB = 0;
+	double ChangedRows = 0;
+	double SectionPatches = 0;
 
 	void Calculate(const TArray<FGalleryFrame>& Frames, const DreamUIRenderStats::FSnapshot& Begin,
 		const DreamUIRenderStats::FSnapshot& End);
@@ -53,6 +55,7 @@ struct FGalleryResult
 	double BuildMs;
 	int32 ProbeClicks;
 	int32 SweepHits;
+	int32 BatchFlushes;
 	TArray<FGalleryFrame> Frames;
 	FGalleryLiveStats Stats;
 };

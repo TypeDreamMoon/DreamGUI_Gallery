@@ -112,6 +112,9 @@ bool FGallerySession::Start(APlayerController* PC)
 	bExit = FParse::Param(Args, TEXT("GalleryExit")) && !GIsEditor;
 	bShots = FParse::Param(Args, TEXT("GalleryShots"));
 	bNoLayers = FParse::Param(Args, TEXT("GalleryNoLayers"));
+	bBatchRows = Owner.bBatchRectWrites;
+	if (FParse::Param(Args, TEXT("GalleryBatchRows"))) bBatchRows = true;
+	if (FParse::Param(Args, TEXT("GalleryImmediate"))) bBatchRows = false;
 	bHudVisible = !FParse::Param(Args, TEXT("GalleryNoHUD"));
 	bTilt = Owner.bTiltWorld || FParse::Param(Args, TEXT("GalleryTilt"));
 	Space = Owner.StartSpace;
@@ -161,6 +164,12 @@ bool FGallerySession::Start(APlayerController* PC)
 	BuildOverlay();
 	if (!Owner.Overlay) return false;
 	Owner.Overlay->SetShown(bHudVisible);
+	SetupRowBatching();
+	if (bBatchRows && !RowsBuffer.IsValid())
+	{
+		UE_LOG(LogButtonField, Error, TEXT("No default rectangle row store for this world. Use -GalleryImmediate to run without batching."));
+		return false;
+	}
 	bReady = true;
 	if (bCommandLine) BeginComparison();
 	else SelectSpace(Space);
@@ -227,6 +236,7 @@ void FGallerySession::DropField()
 void FGallerySession::Shutdown()
 {
 	CloseRegion();
+	StopRowBatching();
 	DropField();
 	if (IsValid(Owner.Overlay) && Owner.Overlay->HasRegistered()) Owner.Overlay->DestroyWidget();
 	Owner.Overlay = nullptr;

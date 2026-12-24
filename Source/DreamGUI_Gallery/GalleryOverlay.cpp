@@ -150,6 +150,7 @@ void FGallerySession::BuildOverlay()
 		auto* Label = Text(NAME_None, Caption, Left, Top + Height*.5, Width, Size, Soft, Align::Center, true);
 		Pills.Add({Action, Face, Label});
 	};
+	Control(EGalleryAction::RowWrites, TEXT("Batched uploads    U"), 790, 26, 242, 44, 18);
 	Text(NAME_None, TEXT("RENDER SPACE"), X, 611, 240, 17, Muted, Align::Left, true);
 	Text(TEXT("Canvas"), TEXT("1 canvas"), X+135, 611, 241, 17, Mint, Align::Right);
 	Control(EGalleryAction::Screen, TEXT("Screen"), X, 640, 120, 52, 21);
@@ -226,6 +227,7 @@ void FGallerySession::UpdateOverlay(bool bForce)
 		const auto& Pill = Pills[I];
 		const auto Action = Pill.Action;
 		const bool bCompare = Action == EGalleryAction::Compare;
+		const bool bRows = Action == EGalleryAction::RowWrites;
 		const bool bSelected = int32(Action) == int32(Space) ||
 			int32(Action) == int32(EGalleryAction::Wave) + int32(Motion) ||
 			(Action == EGalleryAction::Tilt && bWorld && bTilt);
@@ -233,6 +235,12 @@ void FGallerySession::UpdateOverlay(bool bForce)
 		Pill.Face->SetBodyColor(bCompare ? (bActive ? Gold : (bOver ? FColor(165,255,219) : Mint)) :
 			bSelected ? Selected : (bOver && !bActive ? Over : Base));
 		Pill.Label->SetColor(bSelected || bCompare ? Deep : bActive ? Dim : Main);
+		if (bRows)
+		{
+			Pill.Face->SetBodyColor(bOver && !bActive ? Over : Navy);
+			Pill.Label->SetColor(bBatchRows ? Mint : Gold);
+			Pill.Label->SetText(FText::FromString(bBatchRows ? TEXT("Batched uploads   U") : TEXT("Immediate uploads   U")));
+		}
 		if (bCompare) Pill.Label->SetText(FText::FromString(bActive ? TEXT("Cancel run     B") : TEXT("Run comparison     B")));
 		if (Action == EGalleryAction::Pause) Pill.Label->SetText(FText::FromString(bStill ? TEXT("Play") : TEXT("Pause")));
 		if (Action == EGalleryAction::Tilt) Pill.Label->SetText(FText::FromString(bWorld && bTilt ? TEXT("Front view") : TEXT("Tilt world")));

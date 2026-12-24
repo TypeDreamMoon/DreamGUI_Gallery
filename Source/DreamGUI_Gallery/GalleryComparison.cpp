@@ -52,6 +52,7 @@ void FGallerySession::HandleControls()
 	else if (Key(EKeys::W)) Queue(EGalleryAction::Wave);
 	else if (Key(EKeys::S)) Queue(EGalleryAction::Spin);
 	else if (Key(EKeys::C)) Queue(EGalleryAction::Color);
+	else if (Key(EKeys::U)) Queue(EGalleryAction::RowWrites);
 	else if (Key(EKeys::T)) Queue(EGalleryAction::Tilt);
 	else if (Key(EKeys::H) && !Running())
 	{
@@ -69,8 +70,10 @@ void FGallerySession::HandleControls()
 			Step = EGalleryStep::Interactive;
 			Cases.Reset();
 			Samples.Reset();
+			bTilt = bRestoreTilt;
 			SelectSpace(StartSpace);
 			SelectMotion(StartMotion);
+			bPaused = bRestorePause;
 		}
 		else BeginComparison();
 		UpdateOverlay(true);
@@ -90,6 +93,15 @@ void FGallerySession::HandleControls()
 	case EGalleryAction::Pause:
 		if (Motion == EGalleryMotion::Still) SelectMotion(EGalleryMotion::Wave);
 		else bPaused = !bPaused;
+		break;
+	case EGalleryAction::RowWrites:
+		if (RowsBuffer.IsValid() && !bOpenedBatch)
+		{
+			bBatchRows = !bBatchRows;
+			Plot.Reset();
+			LiveFrames.Reset();
+			UE_LOG(LogGalleryRun, Display, TEXT("Row uploads: %s"), bBatchRows ? TEXT("Batched") : TEXT("Immediate"));
+		}
 		break;
 	case EGalleryAction::Tilt:
 		if (Space == EGallerySpace::Screen) SelectSpace(EGallerySpace::World);
@@ -118,6 +130,8 @@ void FGallerySession::BeginComparison()
 {
 	StartSpace = Space;
 	StartMotion = Motion;
+	bRestoreTilt = bTilt;
+	bRestorePause = bPaused;
 	RunSize = Viewport;
 	OutputFolder = GalleryRun::NewOutput();
 	Results.Reset();
@@ -155,8 +169,8 @@ void FGallerySession::BeginComparison()
 			Cases.Add({ Mode, EGalleryMotion::Wave, true, Round });
 		}
 	}
-	UE_LOG(LogGalleryRun, Display, TEXT("GALLERY BEGIN size=%dx%d cases=%d warmup=%d frames=%d dir=%s"),
-		RunSize.X, RunSize.Y, Cases.Num(), WarmFrames, PerCaseFrames, *OutputFolder);
+	UE_LOG(LogGalleryRun, Display, TEXT("GALLERY BEGIN size=%dx%d cases=%d warmup=%d frames=%d batchRows=%d dir=%s"),
+		RunSize.X, RunSize.Y, Cases.Num(), WarmFrames, PerCaseFrames, int32(bBatchRows), *OutputFolder);
 }
 
 void FGallerySession::CloseRegion()
@@ -194,8 +208,11 @@ void FGallerySession::Complete()
 	ExitCountdown = 4;
 	if (!bExit)
 	{
+		bTilt = bRestoreTilt;
 		if (Space != StartSpace) SelectSpace(StartSpace);
+		else Resize(Viewport);
 		SelectMotion(StartMotion);
+		bPaused = bRestorePause;
 	}
 	UpdateOverlay(true);
 }
@@ -303,6 +320,7 @@ void FGallerySession::Advance()
 		// Frame counters advance on the game thread, batch counters on the render thread.
 		// Fence at both boundaries, outside the timed intervals, to count precisely this window.
 		FlushRenderingCommands();
+		FlushAtStart = FlushCount;
 		StartStats = DreamUIRenderStats::TakeSnapshot(false);
 		Region = FString::Printf(TEXT("Gallery.%s.%s%s.R%d"), GalleryTiming::Name(Space),
 			GalleryTiming::Name(Motion), C.bSweep ? TEXT(".Input") : TEXT(""), C.Round);
@@ -320,12 +338,17 @@ void FGallerySession::Advance()
 		FlushRenderingCommands();
 		const auto EndStats = DreamUIRenderStats::TakeSnapshot(false);
 		CloseRegion();
-		FGalleryResult Row{ C, CanvasCount(), LastBuildMs, VerifiedClicks, SweepHits, MoveTemp(Samples), {} };
+		FGalleryResult Row{ C, CanvasCount(), LastBuildMs, VerifiedClicks, SweepHits, FlushCount - FlushAtStart, MoveTemp(Samples), {} };
 		Row.Stats.Calculate(Row.Frames, StartStats, EndStats);
 		UE_LOG(LogGalleryRun, Display,
 			TEXT("GALLERY RESULT round=%d space=%s motion=%s sweep=%d fps=%.2f mean=%.3f p95=%.3f gpu=%.3f batches=%.1f vertices=%.0f hits=%d/%d"),
 			C.Round, GalleryTiming::Name(C.Space), GalleryTiming::Name(C.Motion), int32(C.bSweep),
 			Row.Stats.Fps, Row.Stats.FrameMs, Row.Stats.P95, Row.Stats.Gpu, Row.Stats.Batches, Row.Stats.Vertices, SweepHits, PerCaseFrames);
+		if (bBatchRows && Row.BatchFlushes != PerCaseFrames)
+		{
+			Failure(FString::Printf(TEXT("Row batching expected %d flushes, received %d"), PerCaseFrames, Row.BatchFlushes));
+			return;
+		}
 		if (C.bSweep && SweepHits != PerCaseFrames)
 		{
 			Failure(TEXT("The travelling pointer missed a cell during capture"));

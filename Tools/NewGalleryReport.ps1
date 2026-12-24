@@ -46,11 +46,28 @@ foreach ($run in $runs) {
             $avg = ($times | Measure-Object -Average).Average
             if ($times[0] -le 0 -or ![double]::IsFinite($avg)) { throw 'Invalid frame timing.' }
             $validGPU = @($samples | Where-Object { $_.gpu_ms -ne '' } | ForEach-Object { [double]::Parse($_.gpu_ms, [cultureinfo]::InvariantCulture) })
+            # Count intervals directly to avoid rounding the 60/90/120 Hz deadlines.
+            $within = [ordered]@{}
+            foreach ($hz in 60,90,120) {
+                $limit = 1000.0 / $hz
+                $onTime = 0
+                foreach ($ms in $times) {
+                    if ($ms -gt $limit) { break }
+                    ++$onTime
+                }
+                $within["$hz"] = $onTime
+            }
             $rows.Add([ordered]@{
                 path=$run.folder; space=$layout; canvases=$selected[0].canvases; motion=$motion; samples=$samples.Count
                 ms=$avg; fps=1000.0/$avg; p50=$times[[int][Math]::Ceiling(.5*$times.Count)-1]
                 p95=$times[[int][Math]::Ceiling(.95*$times.Count)-1]; p99=$times[[int][Math]::Ceiling(.99*$times.Count)-1]
                 hits=($selected.sweepHits | Measure-Object -Sum).Sum
+                within=$within; worst=$times[-1]
+                build=($selected.buildMs | Measure-Object -Average).Average
+                changes=($selected.dataTextureUpdates | Measure-Object -Average).Average
+                byRound=@($selected | ForEach-Object {
+                    [ordered]@{ round=$_.round; fps=$_.fps; p95=$_.p95Ms }
+                })
                 gt=($selected.gameMs | Measure-Object -Average).Average
                 rt=($selected.renderMs | Measure-Object -Average).Average
                 gpu=$(if ($validGPU.Count) { ($validGPU | Measure-Object -Average).Average } else { $null })

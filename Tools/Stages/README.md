@@ -38,6 +38,16 @@ pwsh -NoProfile -File .\Tools\Stages\NewStageReport.ps1 -Manifest .\Saved\stages
 - UI 批次、写入、上传量和其他计数取等长各轮的每帧均值再平均。点击校验、指针命中、Flush 取合计。进程工作集取各轮末读数的平均，进程峰值取最大值。逐轮构建耗时可能来自同一棵复用的按钮树。
 - 支持额外的每帧字段 `rayQueries`、`rayVisuals`、`rayTested`、`rayGatherMs`、`rayBuilds`、`rayReuses`、`instances`、`instanceDraws`、`instanceSections`、`gpuAnimated`、`textureRegions`、`textureCommands`。从 `report.json` 读取，某轮缺失时该组汇总留空。
 
+## 对比截图
+
+在同一设备用相同分辨率和运动方式运行两次 `RunBenchmark.ps1 -Shots -NoHUD`，保留 `runs.json` 所指的游戏原图目录。使用装有 NumPy 和 Pillow 的 Python 3 运行以下命令。
+
+```powershell
+python -B Tools/Stages/CompareGalleryCaptures.py Saved/Comparisons/参考批次/Batched Saved/Comparisons/候选批次/Batched Saved/visual-comparison.json
+```
+
+默认要求逐像素 RGB 相等。文件仅在输出路径不存在时写入。加 `--measure` 只记录差异，适合核对 GPU 与 CPU 的边缘舍入偏差。每项列出变化像素数、任一通道差值超过 8 的像素数、最大通道差、所有像素和通道的平均绝对误差及 PNG 的 SHA-256。不会缩放、对齐或重写原图。拍摄时刻位于采样窗口之前，命中与逐帧运动仍需单独检查。
+
 ## 回归检查
 
 选一个含完整 Immediate 与 Batched 的历史批次。脚本在 `.tmp/stage-report-check` 的独立子目录内测试聚合、达标率、缺失 GPU、可选字段、脱敏、覆盖保护、坏帧、汇总矛盾和路径拒绝，结束时只移除该次的测试副本。

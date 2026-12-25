@@ -5,6 +5,16 @@ Set-StrictMode -Version Latest
 $runner = Join-Path $PSScriptRoot 'RunMobile.ps1'
 $parser = Join-Path $PSScriptRoot 'TestMobileLog.ps1'
 $plan = . $runner -Profile QuestWall -DryRun
+$normal = & $runner -Profile Gallery -DryRun
+$record = & $runner -Profile Gallery -Renderer Gpu -Shots -DryRun
+if ($normal.Cmdline -match 'GalleryShots' -or $record.Cmdline -notmatch '-GalleryShots\b') {
+    throw 'Screenshots must be opt-in on the phone benchmark.'
+}
+foreach ($xr in 'QuestWall','Quest') {
+    $blocked = $false
+    try { $null = & $runner -Profile $xr -Shots -DryRun } catch { $blocked = $true }
+    if (!$blocked) { throw 'A phone screenshot command must not run in the headset.' }
+}
 if ($plan.Cmdline -match 'GalleryRenderer=') { throw 'The default renderer must be selected by the APK.' }
 foreach ($kind in 'Gallery','QuestWall') {
     foreach ($path in 'Mesh','Instanced','Gpu') {

@@ -98,10 +98,14 @@ $paths = @{ Engine=$env:DREAMGUI_ENGINE; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT
 & "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Rows Batched -Frames 30 -Warmup 10 -Seconds 120 -Run
 & "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Rows Immediate -Frames 30 -Warmup 10 -Seconds 120 -Run
 & "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Renderer Gpu -Rows Batched -Frames 30 -Warmup 10 -Seconds 120 -Run
+# 可另行采集游戏内部画面，这一轮不加入速度对照。
+& "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Renderer Gpu -Frames 10 -Warmup 5 -Shots -Seconds 120 -Run
 # 切换到已装有 QuestWall 的目标头显。两次采集之间退出测试应用。
 & "$mobile\RunMobile.ps1" -Profile QuestWall -Motion Wave -Renderer Gpu -Windows 12 -Seconds 90 -Run
 & "$mobile\RunMobile.ps1" -Profile Quest -Windows 12 -Seconds 90 -Run
 ```
+
+手机指定 `-Shots` 时，程序在预热阶段调用引擎的游戏截图接口。默认关闭 HUD，右侧为原先预留的仪表区。两种布局各五张截图，独立保存在应用自己的 `Saved/Benchmarks/<批次>/`，和 `frames.csv`、`summary.csv`、`report.json` 在同一目录。采集器只拉取日志。检查截图时，核对该启动的 `GALLERY BEGIN` 与 `GALLERY PASS` 指向同一批次，再检查图像数量、分辨率和实际内容。计时采集不加 `-Shots`，避免读回影响结果。
 
 头显的 `-Windows 12` 表示读完 12 个完整窗口就结束采集，包括前两个预热窗口。每个窗口约两秒。上限 `-Seconds` 还包括启动、跟踪和首屏准备时间。指定窗口数量后提前退出或超时都会记录失败。省略 `-Windows` 时按时长运行。手机按程序自己的 PASS / FAIL 结束。可以先运行 `TestMobileRegression.ps1` 离线测试采集和解析规则。
 

@@ -13,6 +13,7 @@ param(
     [ValidateRange(3,1800)][int]$Windows,
     [ValidatePattern('^[a-zA-Z_][\w.]*$')][string]$Activity,
     [string]$Adb = 'adb.exe',
+    [switch]$Shots,
     [switch]$Run,
     [switch]$DryRun
 )
@@ -32,6 +33,10 @@ if ($Profile -in 'Quest','QuestWall') {
     $app = 'com.typedreammoon.dreamgui.gallery'
     $upload = if ($Rows -eq 'Batched') { '-GalleryBatchRows' } else { '-GalleryImmediate' }
     $cmdline = "$marker -GalleryRun -GalleryExit -GalleryNoHUD -GalleryMode=$Space -GalleryFrames=$Frames -GalleryWarmup=$Warmup -GalleryRounds=1 $upload"
+}
+if ($Shots) {
+    if ($Profile -ne 'Gallery') { throw 'Map capture is available on the phone benchmark only.' }
+    $cmdline += ' -GalleryShots'
 }
 if ($Renderer) {
     if ($Profile -eq 'Quest') { throw 'The smoke panel has no Gallery renderer selection.' }
@@ -188,6 +193,7 @@ $selection = @{}
 if ($Renderer) { $selection.Renderer = $Renderer }
 if ($Windows) { $selection.Windows = $Windows }
 $result = & (Join-Path $PSScriptRoot 'TestMobileLog.ps1') -Profile $Profile -Log $log -Frames $Frames -Warmup $Warmup -Space $Space -Rows $Rows @selection -ReportOnly
+if ($Profile -eq 'Gallery') { $result | Add-Member -NotePropertyName RequestedShots -NotePropertyValue ([bool]$Shots) }
 $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dest 'summary.json') -Encoding utf8
 $result
 if (!$result.Passed) { throw ($result.Issues -join ' ') }

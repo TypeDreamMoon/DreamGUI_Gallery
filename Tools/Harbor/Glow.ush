@@ -1,0 +1,4 @@
+// Additive volumes taper away from the lamp and from the beam's axis.
+float edge = saturate(1.0-abs(SurfaceUV.y));
+float falloff = saturate(1.0-SurfaceUV.x);
+return pow(max(Ink.rgb,0.001),1.6)*edge*edge*falloff*falloff*lerp(0.24,1.25,Dusk);

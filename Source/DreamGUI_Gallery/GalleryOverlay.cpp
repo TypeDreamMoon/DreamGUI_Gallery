@@ -245,7 +245,8 @@ void FGallerySession::UpdateOverlay(bool bForce)
 		}
 		if (Action == EGalleryAction::Renderer)
 		{
-			const bool Fallback = Renderer != EGalleryRenderer::Mesh && LastLive.Fps > 0 && LastLive.Instances < 1.;
+			const bool Fallback = LastLive.Fps > 0 && ((Renderer == EGalleryRenderer::Instanced && LastLive.Instances < 1.)
+				|| (Renderer == EGalleryRenderer::Gpu && LastLive.GpuAnimated < 1.));
 			Pill.Label->SetColor(Fallback ? Gold : Mint);
 			Pill.Label->SetText(FText::FromString(FString::Printf(TEXT("%s   I"), Fallback ? TEXT("CPU fallback") : RendererName())));
 		}

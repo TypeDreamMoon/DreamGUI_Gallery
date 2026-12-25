@@ -398,9 +398,14 @@ void FGallerySession::Advance()
 			Row.ProcessMiB, Row.PeakProcessMiB);
 		if (Renderer != EGalleryRenderer::Mesh)
 		{
-			UE_LOG(LogGalleryRun, Display, TEXT("GALLERY RECT path=%s instances=%.3f draws=%.3f sections=%.3f fallbacks=%.3f uploadKiB=%.3f"),
+			UE_LOG(LogGalleryRun, Display, TEXT("GALLERY RECT path=%s instances=%.3f draws=%.3f sections=%.3f fallbacks=%.3f uploadKiB=%.3f animated=%.3f"),
 				RendererName(), Row.Stats.Instances, Row.Stats.InstanceDraws, Row.Stats.InstanceSections,
-				Row.Stats.InstanceFallbacks, Row.Stats.InstanceKiB);
+				Row.Stats.InstanceFallbacks, Row.Stats.InstanceKiB, Row.Stats.GpuAnimated);
+			if (bCommandLine && Renderer == EGalleryRenderer::Gpu && Row.Stats.GpuAnimated < GalleryLayout::Count)
+			{
+				Failure(TEXT("Not all buttons reached the animated vertex shader. See GALLERY CLOCK and GALLERY RECT."));
+				return;
+			}
 			if (bCommandLine && (Row.Stats.Instances < GalleryLayout::Count || Row.Stats.InstanceDraws <= 0))
 			{
 				Failure(TEXT("Requested instancing did not draw every button. Use Mesh on unsupported hardware."));

@@ -53,6 +53,7 @@ struct FGalleryLiveStats
 	double InstanceSections = 0;
 	double InstanceFallbacks = 0;
 	double InstanceKiB = 0;
+	double GpuAnimated = 0;
 	double SectionPatches = 0;
 	double RayQueries = 0;
 	double RayVisuals = 0;

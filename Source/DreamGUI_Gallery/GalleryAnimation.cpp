@@ -1,6 +1,7 @@
 #include "GallerySession.h"
 
 #include "Core/Components/DreamRectBlock.h"
+#include "Core/Components/DreamRectAnimation.h"
 #include "Core/Components/DreamWidget.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
@@ -26,6 +27,65 @@ namespace GalleryAnimation
 	}
 }
 
+bool FGallerySession::BindAnimation()
+{
+	Animation.Reset();
+	if (Renderer != EGalleryRenderer::Gpu) return true;
+	if (Palette.IsEmpty()) GalleryAnimation::MakeRamp(Palette);
+	auto Group = MakeShared<FDreamRectAnimation>();
+	if (!Group->SetPalette(Palette)) return false;
+	for (int32 I = 0; I < Tiles.Num(); ++I)
+	{
+		const FGalleryTile& Tile = Tiles[I];
+		// Re-entering from a CPU mode must not apply the last pose twice.
+		Tile.Widget->ClearRenderTransform();
+		Tile.Face->SetColor(FColor::White);
+		if (!Group->Bind(Tile.Face, { Tile.Phase, Tile.Bias, Tile.Tangent, FVector2f(GalleryLayout::At(I)) }))
+			return false;
+	}
+	Animation = Group;
+	UE_LOG(LogTemp, Display, TEXT("GALLERY CLOCK bound=%d cpu=%d"), Group->GetGpuCount(), Group->GetCpuCount());
+	Highlight(Hovered);
+	if (Pressed != Hovered) Highlight(Pressed);
+	return true;
+}
+
+bool FGallerySession::PaintAnimation(float Clock, bool bPulse)
+{
+	// Match the CPU reference below, including Color's frozen first pose and the
+	// pause-independent ripple. The shared clock is the only per-frame write.
+	if (bRepaint)
+	{
+		const bool bSpin = Motion == EGalleryMotion::Spin;
+		const bool bColor = Motion == EGalleryMotion::Color;
+		FDreamRectAnimationParameters P;
+		P.PhaseRate = bSpin ? 0.f : -1.55f;
+		P.DriftAmplitude = bSpin ? 0.f : .82f;
+		P.DriftRate = .73f;
+		P.AngleWeight = bSpin ? 0.f : 1.f;
+		P.AnglePhase = bSpin ? 12.f : 0.f;
+		P.AngleCosine = bSpin ? 0.f : 43.f;
+		P.AngleRate = bSpin ? 145.f : 0.f;
+		P.ScaleBase = bColor ? .95f : .63f;
+		P.ScaleCrest = bColor ? 0.f : .365f;
+		P.ValueBase = .04f;
+		P.ValueCrestSquared = .79f;
+		P.ValueBias = .20f;
+		if (bColor) P.FrozenPoseTime = Clock;
+		if (!Animation->SetParameters(P)) return false;
+	}
+	FDreamRectPulse Pulse;
+	if (bPulse)
+	{
+		Pulse.Center = FVector2f(Ripple);
+		Pulse.Radius = float(RippleAge * 850.);
+		Pulse.HalfWidth = 18.f;
+		Pulse.Color = FColor(255, 222, 126);
+	}
+	Animation->SetFrame(Clock, Pulse);
+	return true;
+}
+
 void FGallerySession::Click(int32 Index)
 {
 	if (!bFieldBuilt || !Tiles.IsValidIndex(Index)) return;
@@ -42,6 +102,15 @@ void FGallerySession::Highlight(int32 Index)
 	if (bFieldBuilt && Tiles.IsValidIndex(Index))
 	{
 		const FGalleryTile& Tile = Tiles[Index];
+		if (Animation)
+		{
+			TOptional<FColor> Color;
+			if (Pressed == Index) Color = FColor(255, 134, 58);
+			else if (Hovered == Index) Color = FColor::White;
+			if (!Animation->SetOverride(Tile.Face, Color))
+				UE_LOG(LogTemp, Warning, TEXT("Gallery could not highlight button %d"), Index);
+			return;
+		}
 		Tile.Face->SetColor(Pressed == Index ? FColor(255, 134, 58) : Hovered == Index ? FColor::White : Tile.Base);
 	}
 }
@@ -74,6 +143,14 @@ void FGallerySession::Paint(double Delta)
 	if (Palette.IsEmpty()) GalleryAnimation::MakeRamp(Palette);
 	if (bMoves) Time += Delta;
 	const float Clock = float(Time);
+	if (Animation)
+	{
+		if (!PaintAnimation(Clock, bPulse)) { Failure(TEXT("Invalid animation parameters")); return; }
+		if (bPulse) RippleAge += Delta;
+		bRepaint = bPulse && RippleAge >= 2.1;
+		LastUpdateMs = (FPlatformTime::Seconds() - Start) * 1000.;
+		return;
+	}
 	const float Drift = .82f * FMath::Sin(Clock * .73f);
 	const bool bSpin = Motion == EGalleryMotion::Spin;
 	const bool bColorOnly = Motion == EGalleryMotion::Color;

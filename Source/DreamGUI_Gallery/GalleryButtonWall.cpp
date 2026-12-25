@@ -126,7 +126,8 @@ bool FGallerySession::Start(APlayerController* PC)
 	if (FParse::Param(Args, TEXT("GalleryImmediate"))) bBatchRows = false;
 	FString Requested;
 	FParse::Value(Args, TEXT("GalleryRenderer="), Requested);
-	if (Requested.Equals(TEXT("Instanced"), ESearchCase::IgnoreCase)) Renderer = EGalleryRenderer::Instanced;
+	if (Requested.Equals(TEXT("Gpu"), ESearchCase::IgnoreCase)) Renderer = EGalleryRenderer::Gpu;
+	else if (Requested.Equals(TEXT("Instanced"), ESearchCase::IgnoreCase)) Renderer = EGalleryRenderer::Instanced;
 	else if (!Requested.IsEmpty() && !Requested.Equals(TEXT("Mesh"), ESearchCase::IgnoreCase))
 	{
 		UE_LOG(LogButtonField, Error, TEXT("Unknown GalleryRenderer %s"), *Requested);
@@ -248,17 +249,21 @@ void FGallerySession::SelectSpace(EGallerySpace NewSpace)
 
 const TCHAR* FGallerySession::RendererName() const
 {
+	if (Renderer == EGalleryRenderer::Gpu) return TEXT("Gpu");
 	return Renderer == EGalleryRenderer::Mesh ? TEXT("Mesh") : TEXT("Instanced");
 }
 
 void FGallerySession::CycleRenderer()
 {
 	if (!bFieldBuilt || Running()) return;
-	Renderer = Renderer == EGalleryRenderer::Mesh ? EGalleryRenderer::Instanced : EGalleryRenderer::Mesh;
+	Animation.Reset();
+	Renderer = Renderer == EGalleryRenderer::Mesh ? EGalleryRenderer::Instanced :
+		Renderer == EGalleryRenderer::Instanced ? EGalleryRenderer::Gpu : EGalleryRenderer::Mesh;
 	for (const FGalleryTile& Tile : Tiles)
 	{
 		Tile.Face->SetUseRectInstancing(Renderer != EGalleryRenderer::Mesh);
 	}
+	if (!BindAnimation()) { Failure(TEXT("Could not bind the animation group")); return; }
 	bRepaint = true;
 	LiveFrames.Reset();
 	Plot.Reset();
@@ -277,6 +282,7 @@ void FGallerySession::DropField()
 {
 	RetireProbe();
 	bFieldBuilt = false;
+	Animation.Reset();
 	Grid = nullptr;
 	Hovered = Pressed = LastHit = INDEX_NONE;
 	RippleAge = 99;
@@ -381,7 +387,7 @@ bool FGallerySession::BuildField()
 	}
 	if (Grid) RegisterDreamWidgetHierarchy(Grid);
 	if (Space == EGallerySpace::Screen && IsValid(Owner.Overlay)) Owner.Overlay->SetAsLastSibling();
-	return VerifyPopulation() == Count;
+	return VerifyPopulation() == Count && BindAnimation();
 }
 
 int32 FGallerySession::VerifyPopulation() const

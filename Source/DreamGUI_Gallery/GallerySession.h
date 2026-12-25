@@ -5,6 +5,7 @@
 #include "GalleryTiming.h"
 #include "Event/DreamBaseRaycaster.h"
 
+class FDreamRectAnimation;
 class ACameraActor;
 class UDreamCanvas;
 class UDreamUIManagerWorldSubsystem;
@@ -25,7 +26,7 @@ struct FGalleryTile
 
 enum class EGalleryRenderer : uint8
 {
-	Mesh, Instanced
+	Mesh, Instanced, Gpu
 };
 
 enum class EGalleryAction : uint8
@@ -59,6 +60,9 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	TArray<FGalleryTile> Tiles;
 	TArray<FColor> Palette;
 	EGalleryRenderer Renderer = EGalleryRenderer::Mesh;
+	TSharedPtr<FDreamRectAnimation> Animation;
+	bool BindAnimation();
+	bool PaintAnimation(float Clock, bool bPulse);
 	void CycleRenderer();
 	const TCHAR* RendererName() const;
 	EGallerySpace Space = EGallerySpace::Screen;

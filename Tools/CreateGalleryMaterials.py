@@ -14,8 +14,9 @@ HARBOR = {
 }
 
 STUDIO = {
-    "Body": ("PointWS", "EyeWS", "FaceNormal", "Ink", "SurfaceUV", "Pigment", "Satin", "Lamps", "Alloy"),
-    "Floor": ("PointWS", "EyeWS", "Spin", "Lamps"),
+    "Body": ("PointWS", "EyeWS", "FaceNormal", "Ink", "SurfaceUV", "Pigment", "Satin", "Lamps", "Alloy",
+             "RestXY", "RestZ", "SourcePaint", "WaveOrigin", "WaveRadius", "Lab"),
+    "Floor": ("PointWS", "EyeWS", "Spin", "Lamps", "Lab", "Separation"),
     "Room": ("PointWS", "EyeWS", "FaceNormal", "Ink", "SurfaceUV"),
 }
 
@@ -29,9 +30,16 @@ def source_node(mat, name, row):
         "Ink": unreal.MaterialExpressionVertexColor,
         "Wake": unreal.MaterialExpressionVectorParameter,
         "Pigment": unreal.MaterialExpressionVectorParameter,
+        "SourcePaint": unreal.MaterialExpressionVectorParameter,
+        "WaveOrigin": unreal.MaterialExpressionVectorParameter,
+        "RestXY": unreal.MaterialExpressionTextureCoordinate,
+        "RestZ": unreal.MaterialExpressionTextureCoordinate,
     }.get(name, unreal.MaterialExpressionScalarParameter)
     node = LIB.create_material_expression(mat, kind, -900, row * 200)
-    if name in ("Dusk", "Clock", "Wake", "Pigment", "Satin", "Lamps", "Alloy", "Spin"):
+    if name in ("RestXY", "RestZ"):
+        node.set_editor_property("coordinate_index", 1 if name == "RestXY" else 2)
+    if name in ("Dusk", "Clock", "Wake", "Pigment", "Satin", "Lamps", "Alloy", "Spin",
+                 "SourcePaint", "WaveOrigin", "WaveRadius", "Lab", "Separation"):
         node.set_editor_property("parameter_name", name)
     return node
 

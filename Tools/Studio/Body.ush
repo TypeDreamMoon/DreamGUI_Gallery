@@ -15,7 +15,19 @@ float glass = (id==2.)?1.:0.;
 float metal = (id==3. || id==7.)?1.:0.;
 float tire = (id==4.)?1.:0.;
 float matte = Satin*paint;
-if (paint>0.) base=Pigment.rgb*base;
+// Rest coordinates are shared by all rigid pieces and their reflections.
+// Spinning or articulating the model cannot move a wave to another part.
+float pulse=0.;
+if (paint>0.) {
+    float3 tone=Pigment.rgb;
+    if (WaveRadius>0.) {
+        float distanceToEdge=length(float3(RestXY.xy,RestZ.x)-WaveOrigin.rgb)-WaveRadius;
+        float inside=1.-smoothstep(-26.,21.,distanceToEdge);
+        tone=lerp(SourcePaint.rgb,Pigment.rgb,inside);
+        pulse=(1.-smoothstep(0.,15.,abs(distanceToEdge)))*smoothstep(0.,22.,WaveRadius);
+    }
+    base*=tone;
+}
 if (id==7.) base*=lerp(float3(0.94,0.98,1.),float3(0.17,0.119,0.081),Alloy);
 float3 R = reflect(-V,N);
 float grazing=pow(1.-saturate(dot(V,N)),4.);
@@ -62,5 +74,22 @@ if (metal>0.) {
     diffuse*=.52;
 }
 if (tire>0.) { spec*=.18; diffuse*=.73; }
+// A neutral sweep room has two broad softboxes and a warm edge on the body.
+// They remain in world space as the car moves.
 float3 result=(diffuse+spec)*SurfaceUV.x;
-return result;
+if (Lab>0.5) {
+    float broad=(1.-smoothstep(34.,81.+matte*64.,abs(abs(Q.y)-195.)))*top;
+    float rimbox=pow(saturate(dot(R,normalize(float3(-0.36,0.83,0.30)))),11.);
+    float panel=pow(saturate(dot(R,normalize(float3(0.48,-0.77,0.45)))),8.);
+    float3 reflection=float3(1.,.966,.922)*broad*.67+float3(.78,.87,1.)*rimbox*.61+float3(1.,.83,.72)*panel*.72;
+    float hot=pow(saturate(1.-abs(dot(N,V))),2.7);
+    if (paint>0.) {
+        float3 dye=base*(.096+1.26*key*key+.41*facing+.42*kicker);
+        float3 finish=(.072+.73*hot)*reflection+.026*hot+.092*gleam;
+        result=(dye*(.65+.3*shadow)+finish*(1.-.88*matte)+.017*matte*wash)*SurfaceUV.x;
+    }
+    if (glass>0.) result=base*.17 + reflection*(.084+hot*.48) + .022*gleam + float3(.007,.011,.015);
+    if (metal>0.) result=lerp(result,result*.48+reflection*.79,.51);
+    if (PointWS.z<0.) result*=.19*exp(-P.z*.008);
+}
+return result + pulse*float3(.61,.83,1.)*.86;

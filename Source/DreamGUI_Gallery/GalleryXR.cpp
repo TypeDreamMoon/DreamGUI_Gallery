@@ -109,17 +109,24 @@ void FGallerySession::TickSpatial()
 	// A preview is a desktop regression check. Never infer headset tracking from a synthetic ray.
 	if (bSpatialPreview && bExit)
 	{
-		if (Now - SpatialStart > 15.) { Failure(TEXT("XR preview did not see the wall and a dwell click")); return; }
-		if (!bSpatialShot && Now - SpatialReport > .45 && Clicks > 0 && SpatialFaces == GalleryLayout::Count && !FScreenshotRequest::IsScreenshotRequested())
-		{
-			FScreenshotRequest::RequestScreenshot(TEXT("GallerySpatialPreview.png"), false, true);
-			bSpatialShot = true;
-		}
-		else if (bSpatialShot && !FScreenshotRequest::IsScreenshotRequested())
+		// A first ES3.1 readback can block a tick for tens of seconds. A completed
+		// request still counts on the very next tick, even if it arrived after the deadline.
+		if (bSpatialShot && !FScreenshotRequest::IsScreenshotRequested())
 		{
 			UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR PREVIEW PASS faces=%d clicks=%d"), SpatialFaces, Clicks);
 			bRequestExit = true;
 			ExitCountdown = 4;
+			return;
+		}
+		if (Now - SpatialStart > 15.)
+		{
+			Failure(bSpatialShot ? TEXT("XR preview screenshot did not finish") : TEXT("XR preview did not see the wall and a dwell click"));
+			return;
+		}
+		if (!bSpatialShot && Now - SpatialReport > .45 && Clicks > 0 && SpatialFaces == GalleryLayout::Count && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			FScreenshotRequest::RequestScreenshot(TEXT("GallerySpatialPreview.png"), false, true);
+			bSpatialShot = true;
 		}
 	}
 }

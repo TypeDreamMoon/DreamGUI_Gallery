@@ -1,0 +1,66 @@
+// Facet ID is constant on a triangle, never interpolated between finishes.
+// 0 trim, 1 lacquer, 2 glass, 3 bright metal, 4 tyre, 5/6 lamps, 7 alloy, 8 accents.
+float id = floor(SurfaceUV.y + 0.5);
+float3 P = PointWS;
+float3 V = normalize(EyeWS - P);
+float3 N = normalize(FaceNormal);
+if (P.z < 0.) { P.z = -P.z; N.z = -N.z; V.z = -V.z; }
+if (dot(V,N)<0.) N=-N;
+float3 base = pow(max(Ink.rgb,0.0001),2.18);
+if (id == 5.) return lerp(float3(0.20,0.27,0.34),float3(5.7,8.3,10.),Lamps);
+if (id == 6.) return float3(1.,0.014,0.006)*lerp(1.45,6.3,Lamps);
+if (id == 8.) return base * 2.8;
+float paint = (id==1.)?1.:0.;
+float glass = (id==2.)?1.:0.;
+float metal = (id==3. || id==7.)?1.:0.;
+float tire = (id==4.)?1.:0.;
+float matte = Satin*paint;
+if (paint>0.) base=Pigment.rgb*base;
+if (id==7.) base*=lerp(float3(0.94,0.98,1.),float3(0.17,0.119,0.081),Alloy);
+float3 R = reflect(-V,N);
+float grazing=pow(1.-saturate(dot(V,N)),4.);
+float az = dot(N,normalize(float3(-0.4,-0.65,0.81)));
+float key = saturate(az*0.78+0.26);
+float kicker = saturate(dot(N,normalize(float3(0.25,0.85,0.37))));
+float facing = max(0.,N.z);
+float shadow = smoothstep(1.3,29.,P.z);
+float3 L=float3(.123,.159,.219)+key*float3(.83,.89,1.)+kicker*float3(.48,.55,.63)+facing*.52;
+float3 diffuse = base*L*(.45+.55*shadow);
+float3 env = lerp(float3(.026,.034,.050),float3(.084,.13,.21),smoothstep(-.1,.28,R.z));
+env *= (0.25 + 0.75*smoothstep(-.48,.0,R.z));
+// Reflections are evaluated in the studio, so the light bars slide continuously
+// across the bonnet and shoulder creases while the turntable rotates.
+float2 Q = (P.xy + R.xy*((370.-P.z)/max(.01,R.z)));
+float top = smoothstep(.01,.13,R.z);
+float soft = 8.+matte*67.;
+float rim = abs(length(Q*float2(.93,1.04))-296.);
+float ring = (1.-smoothstep(10.,10.+soft,rim))*top;
+float band = (1.-smoothstep(26.,26.+soft,abs(abs(Q.y)-150.))) *
+    (1.-smoothstep(316.,316.+soft,abs(Q.x)))*top;
+float wash = exp(-dot(Q,Q)*.000007)*top;
+float3 wallRay = normalize(float3(R.xy,0.00001));
+float2 wall = P.xy + R.xy*(680. / max(0.02,length(R.xy)));
+float lineMask = smoothstep(.01,.21,R.z)*(1.-smoothstep(.56,.84,R.z));
+float upright = (1.-smoothstep(19.,35.+matte*63.,abs(abs(wall.x)-315.)))*lineMask;
+float longbar = (1.-smoothstep(.018,.037+matte*.12,abs(R.z-.241)))*(1.-smoothstep(.66,1.,abs(wallRay.y)));
+float gleam = (0.63*ring + 0.82*band + .32*upright + .21*longbar);
+float3 strip = float3(.82,.93,1.)*gleam;
+float3 envLit=env+.085*wash + strip*(1.-.91*matte);
+float3 spec = envLit*(.082+grazing*.45);
+if (id==1.) {
+    float fresnel = .33+grazing*.83;
+    spec = envLit*fresnel*(1.-.61*matte) + .043*matte*wash;
+    diffuse *= .73+.35*key+matte*.15;
+    diffuse += base*gleam*.36*(1.-matte);
+}
+if (glass>0.) {
+    diffuse = base*.34;
+    spec=envLit*(.19+.60*grazing) + float3(0.004,0.013,0.020)*facing;
+}
+if (metal>0.) {
+    spec=(.45+grazing*.88)*envLit + .027*key;
+    diffuse*=.52;
+}
+if (tire>0.) { spec*=.18; diffuse*=.73; }
+float3 result=(diffuse+spec)*SurfaceUV.x;
+return result;

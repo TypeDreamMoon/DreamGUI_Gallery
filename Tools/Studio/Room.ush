@@ -1,0 +1,13 @@
+float3 P=PointWS;
+float3 N=normalize(FaceNormal);
+float3 V=normalize(EyeWS-P);
+float3 swatch=pow(max(Ink.rgb,.001),2.2);
+float emit=SurfaceUV.y;
+float rim=pow(1.-saturate(abs(dot(N,V))),3.);
+float v=smoothstep(0.,282.,P.z);
+float3 side=float3(.12,.25,.44)*exp(-abs(P.x-524.)*.006)*saturate(.12+v);
+float grad=exp(-abs(P.z-116.)*.006);
+float spot=exp(-pow(abs(P.y+131.)*.0034,2.)-pow(abs(P.z-265.)*.004,2.));
+float3 lit=swatch*(.37+.32*v+grad*.43+side+.18*rim+spot*.89);
+float3 wash=float3(.006,.015,.031)*spot + float3(.001,.002,.004)*grad;
+return (lit+wash)*SurfaceUV.x+emit*swatch;

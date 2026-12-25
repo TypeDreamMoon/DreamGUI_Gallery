@@ -7,7 +7,7 @@ public class DreamGUI_Gallery : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
 		PrivateDependencyModuleNames.AddRange(new[] {
-			"DreamGUI", "DreamGUIInput", "DreamGUIControls", "DreamGUIRenderer",
+			"DreamGUI", "DreamGUIInput", "DreamGUIControls", "DreamGUIRenderer", "DreamGUIXR", "HeadMountedDisplay",
 			"RHI", "RenderCore", "Json", "ApplicationCore", "Slate", "SlateCore"
 		});
 	}

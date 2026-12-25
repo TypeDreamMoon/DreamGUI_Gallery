@@ -37,7 +37,7 @@ namespace GalleryRun
 void FGallerySession::Queue(EGalleryAction Action)
 {
 	// Input callbacks can still be walking a tree that this action will replace.
-	if (Running() && Action != EGalleryAction::Compare) return;
+	if (bSpatial || (Running() && Action != EGalleryAction::Compare)) return;
 	PendingAction = Action;
 	bAction = true;
 }
@@ -461,7 +461,8 @@ void FGallerySession::Tick(float Seconds)
 		if (Running()) RunSize = Pixels;
 		Resize(Pixels);
 	}
-	HandleControls();
+	if (bSpatial) TickSpatial();
+	else HandleControls();
 	const double Now = FPlatformTime::Seconds();
 	if (PreviousTick > 0 && !IsRecording())
 	{

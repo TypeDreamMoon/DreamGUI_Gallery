@@ -1,0 +1,125 @@
+#include "GallerySession.h"
+
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Core/Components/DreamText.h"
+#include "Core/Components/DreamWidget.h"
+#include "Core/DreamUserWidget.h"
+#include "DreamXRPointerComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
+#include "IXRTrackingSystem.h"
+#include "UnrealClient.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogGalleryXR, Log, All);
+
+bool FGallerySession::StartSpatial()
+{
+	if (Space != EGallerySpace::World || !bFieldBuilt || Owner.CanvasRoots.Num() != 1 || !Camera.IsValid()) return false;
+	auto* Panel = Owner.CanvasRoots[0].Get();
+	Panel->SetSizeDelta(FVector2D(GalleryLayout::Width, GalleryLayout::Height + 160.));
+	auto Label = [&](float Y, float Size, const TCHAR* Caption)
+	{
+		auto* W = NewObject<UDreamWidget>(Panel, NAME_None, RF_Transient);
+		W->SetParentBeforeRegister(Panel);
+		W->SetSizeDelta(FVector2D(GalleryLayout::Width, 56.));
+		W->SetAnchoredPosition(FVector2D(0, Y));
+		auto* Text = W->CreateNewVisual<UDreamText>();
+		Text->SetRaycastTarget(false);
+		Text->SetFontSize(Size);
+		Text->SetColor(FColor(172, 240, 226));
+		Text->SetParagraphHorizontalAlignment(EDreamUITextParagraphHorizontalAlign::Center);
+		Text->SetText(FText::FromString(Caption));
+		RegisterDreamWidgetHierarchy(W);
+		return Text;
+	};
+	SpatialStatus = Label(493.f, 32.f, TEXT("DreamGUI    /    10,000 Buttons    /    Waiting for tracking"));
+	Label(-493.f, 26.f, TEXT("A    Play / Pause       B    Recenter       Trigger    Ripple       Look for 1 second to click"));
+	for (int32 I = 0; I < 3; ++I)
+	{
+		auto* Ray = NewObject<UDreamXRPointerComponent>(Camera.Get(), NAME_None, RF_Transient);
+		Ray->Mode = I == 2 ? EDreamXRPointerMode::Gaze : EDreamXRPointerMode::Controller;
+		Ray->Hand = I == 0 ? EDreamXRPointerHand::Left : EDreamXRPointerHand::Right;
+		Ray->DwellSeconds = 1.f;
+		Camera->AddInstanceComponent(Ray);
+		Ray->RegisterComponent();
+		if (bSpatialPreview && I == 2) Ray->SetPoseComponent(Camera->GetCameraComponent());
+		SpatialRays[I] = Ray;
+	}
+	SpatialStart = SpatialReport = FPlatformTime::Seconds();
+	UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR ready wall=%d preview=%d renderer=%s"), Tiles.Num(), int32(bSpatialPreview), RendererName());
+	return true;
+}
+
+void FGallerySession::TickSpatial()
+{
+	if (bRequestExit || !Camera.IsValid() || !Player.IsValid() || !bFieldBuilt) return;
+	APlayerController* PC = Player.Get();
+	const bool Stereo = GEngine && GEngine->IsStereoscopic3D();
+	IXRTrackingSystem* XR = GEngine ? GEngine->XRSystem.Get() : nullptr;
+	const bool Tracked = XR && XR->IsHeadTrackingAllowedForWorld(*Owner.GetWorld()) && XR->IsTracking(IXRTrackingSystem::HMDDeviceId);
+	if (PC->GetViewTarget() != Camera.Get()) PC->SetViewTarget(Camera.Get());
+	++SpatialFrames;
+	if (SpatialWarmup < 4) ++SpatialWarmup;
+	if (SpatialWarmup >= 4 && (Tracked || bSpatialPreview)
+		&& (!bSpatialAnchored || PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_B_Click) || PC->WasInputKeyJustPressed(EKeys::R)))
+	{
+		FVector Eye;
+		FRotator Look;
+		PC->GetPlayerViewPoint(Eye, Look);
+		const FRotator Facing(0, Look.Yaw, 0);
+		const double Metre = Owner.GetWorld()->GetWorldSettings()->WorldToMeters;
+		const double Scale = 2. * Metre / GalleryLayout::Width;
+		// Centre a real button under the initial gaze, rather than the gap between two rows.
+		const FVector Origin = Eye + Facing.Vector() * (1.7 * Metre) + FVector(0, 0, GalleryLayout::Pitch * .5 * Scale);
+		Owner.SetActorTransform(FTransform(Facing, Origin, FVector(Scale)));
+		bSpatialAnchored = true;
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_A_Click) || PC->WasInputKeyJustPressed(EKeys::SpaceBar))
+	{
+		if (Motion == EGalleryMotion::Still) SelectMotion(EGalleryMotion::Wave);
+		else bPaused = !bPaused;
+	}
+	for (int32 I = 0; I < 2; ++I)
+	{
+		auto* Ray = SpatialRays[I].Get();
+		if (!Ray || !Ray->IsPointerTracked()) { SpatialPressed[I] = false; continue; }
+		const FKey& Button = I == 0 ? EKeys::OculusTouch_Left_Trigger_Click : EKeys::OculusTouch_Right_Trigger_Click;
+		const FKey& Axis = I == 0 ? EKeys::OculusTouch_Left_Trigger_Axis : EKeys::OculusTouch_Right_Trigger_Axis;
+		const bool Down = PC->IsInputKeyDown(Button) || PC->GetInputAnalogKeyState(Axis) > (SpatialPressed[I] ? .35f : .7f);
+		if (SpatialPressed[I] != Down && Ray->SetTriggerPressed(Down)) SpatialPressed[I] = Down;
+	}
+
+	const double Now = FPlatformTime::Seconds();
+	if (Now - SpatialReport >= 2.)
+	{
+		const double Ms = 1000. * (Now - SpatialReport) / double(SpatialFrames);
+		if (!SpatialFaces && bSpatialAnchored) SpatialFaces = VerifyDrawnFaces();
+		const TCHAR* State = bSpatialPreview ? TEXT("PREVIEW") : Stereo && Tracked ? TEXT("STEREO") : TEXT("WAITING");
+		if (SpatialStatus.IsValid()) SpatialStatus->SetText(FText::FromString(FString::Printf(
+			TEXT("DreamGUI    /    10,000 Buttons      %s      %s      %.2f ms      %d clicks"),
+			State, bPaused ? TEXT("Paused") : GalleryTiming::Name(Motion), Ms, Clicks)));
+		UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR stereo=%d tracked=%d preview=%d faces=%d frames=%d mean=%.3f clicks=%d motion=%s"),
+			int32(Stereo), int32(Tracked), int32(bSpatialPreview), SpatialFaces, SpatialFrames, Ms, Clicks, GalleryTiming::Name(Motion));
+		SpatialFrames = 0;
+		SpatialReport = Now;
+	}
+	// A preview is a desktop regression check. Never infer headset tracking from a synthetic ray.
+	if (bSpatialPreview && bExit)
+	{
+		if (Now - SpatialStart > 15.) { Failure(TEXT("XR preview did not see the wall and a dwell click")); return; }
+		if (!bSpatialShot && Clicks > 0 && SpatialFaces == GalleryLayout::Count && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			FScreenshotRequest::RequestScreenshot(TEXT("GallerySpatialPreview.png"), false, true);
+			bSpatialShot = true;
+		}
+		else if (bSpatialShot && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR PREVIEW PASS faces=%d clicks=%d"), SpatialFaces, Clicks);
+			bRequestExit = true;
+			ExitCountdown = 4;
+		}
+	}
+}

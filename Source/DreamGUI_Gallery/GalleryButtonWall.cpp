@@ -19,6 +19,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Interaction/UIButton.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "HAL/IConsoleManager.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
@@ -40,7 +41,12 @@ AGalleryButtonWall::AGalleryButtonWall()
 void AGalleryButtonWall::BeginPlay()
 {
 	Super::BeginPlay();
-	if (GetNetMode() == NM_DedicatedServer) { SetActorTickEnabled(false); return; }
+	if (GetNetMode() == NM_DedicatedServer || FParse::Param(FCommandLine::Get(), TEXT("DreamXRSmoke")))
+	{
+		// The three-target input test owns its camera. Never overlay the wall on that scene.
+		SetActorTickEnabled(false);
+		return;
+	}
 	Session = MakeShared<FGallerySession>(*this);
 }
 
@@ -146,6 +152,21 @@ bool FGallerySession::Start(APlayerController* PC)
 	if (Style.Equals(TEXT("color"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Color;
 	if (Style.Equals(TEXT("still"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Still;
 
+	bool bHeadsetPackage = false;
+	if (GConfig) GConfig->GetBool(TEXT("DreamGUI.Gallery"), TEXT("StartInXR"), bHeadsetPackage, GEngineIni);
+	bSpatialPreview = FParse::Param(Args, TEXT("GalleryXRPreview"));
+	bSpatial = bHeadsetPackage || bSpatialPreview || FParse::Param(Args, TEXT("GalleryXRWall"));
+	if (bSpatial)
+	{
+		if (bCommandLine || bTour)
+		{
+			UE_LOG(LogButtonField, Error, TEXT("XR wall cannot run a monocular screen-space benchmark"));
+			return false;
+		}
+		Space = EGallerySpace::World;
+		if (Style.IsEmpty()) Motion = EGalleryMotion::Still;
+		bHudVisible = bTilt = false;
+	}
 	if (bTour)
 	{
 		Space = EGallerySpace::Screen;
@@ -163,12 +184,13 @@ bool FGallerySession::Start(APlayerController* PC)
 	if (!Camera.IsValid()) return false;
 	UCameraComponent* Lens = Camera->GetCameraComponent();
 	Lens->bConstrainAspectRatio = false;
-	Lens->bLockToHmd = false;
+	Lens->bLockToHmd = bSpatial && !bSpatialPreview;
+	Lens->bUsePawnControlRotation = false;
 	Lens->bOverrideAspectRatioAxisConstraint = true;
 	Lens->AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
 	Lens->SetFieldOfView(90.f);
 	PC->SetViewTarget(Camera.Get());
-	PC->SetShowMouseCursor(!bCommandLine && !bTour);
+	PC->SetShowMouseCursor(!bCommandLine && !bTour && !bSpatial);
 	FInputModeGameAndUI Mode;
 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock).SetHideCursorDuringCapture(false);
 	PC->SetInputMode(Mode);
@@ -201,6 +223,7 @@ bool FGallerySession::Start(APlayerController* PC)
 	bReady = true;
 	if (bCommandLine) BeginComparison();
 	else SelectSpace(Space);
+	if (bSpatial && !StartSpatial()) return false;
 	UpdateOverlay(true);
 	return bFieldBuilt || Running();
 }
@@ -209,7 +232,7 @@ void FGallerySession::Resize(FIntPoint Pixels)
 {
 	using namespace GalleryLayout;
 	Viewport = Pixels;
-	if (Pixels.X < 1 || Pixels.Y < 1) return;
+	if (Pixels.X < 1 || Pixels.Y < 1 || bSpatialAnchored) return;
 	// In a 90-degree horizontal camera at X=960 one design unit covers width / 1920 pixels.
 	// Fit the same 16:9 rectangle as the overlay, even in a narrow PIE viewport.
 	const double Factor = Fit(Pixels) * DesignW / Pixels.X;

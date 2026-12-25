@@ -114,7 +114,7 @@ FPS 等于帧数除以这些帧间隔的总和。P50、P95、P99 使用最近秩
 
 ## VR 模式
 
-在打包的 Win64 示例中用 `-GalleryXRPreview -NoHMD` 检查墙面和桌面凝视，用 `-GalleryXRPreview -GalleryExit -GalleryMotion=Wave -GalleryRenderer=Gpu` 运行一次带截图的自动检查。采样标记为 `preview=1`。在 QuestWall 独立测试包里，墙面在跟踪建立后锚定在前方约 1.7 米，宽 2 米。默认静止。右手 A 切换动画和暂停，B 重新居中，左右扳机或凝视一秒触发点击。首屏在跟踪稳定后逐行显示，80 行共 10,000 个按钮完成后开放交互。计时文字与按钮分开绘制，两者共用世界根画布。帧间隔、双眼跟踪信息、GPU 绘制和上传量按两秒窗口独立记录。用 `-DreamXRSmoke` 进入三个大按钮的输入测试，不创建万按钮矩阵。详见 [移动端说明](Tools/Mobile/README.md)。
+在打包的 Win64 示例中用 `-GalleryXRPreview -NoHMD` 检查墙面和桌面凝视，用 `-GalleryXRPreview -GalleryExit -GalleryMotion=Wave -GalleryRenderer=Gpu` 运行一次带截图的自动检查。采样标记为 `preview=1`。在 QuestWall 独立测试包里，墙面在跟踪建立后锚定在前方约 1.7 米，宽 2 米。默认静止。右手 A 切换动画和暂停，B 重新居中，左右扳机或凝视一秒触发点击。首屏在跟踪稳定后每帧增加两行，80 行共 10,000 个按钮完成后开放交互。计时文字与按钮共享一个世界根，墙面每八行使用一个嵌套画布。普通 Screen、World 和 Split 计时不使用这个分区。帧间隔、双眼跟踪信息、GPU 绘制和上传量按两秒窗口独立记录。用 `-DreamXRSmoke` 进入三个大按钮的输入测试，不创建万按钮矩阵。详见 [移动端说明](Tools/Mobile/README.md)。
 
 ![桌面 XR 凝视预览，非头显截图](Docs/XR-Preview.png)
 

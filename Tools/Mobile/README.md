@@ -31,7 +31,10 @@ $paths = @{ Engine='D:\UE_5.8'; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT; JavaHom
 ```powershell
 & .\Tools\CheckSpatial.ps1 -Executable 'D:\Gallery\Windows\DreamGUI_Gallery.exe'
 & .\Tools\CheckSpatial.ps1 -Engine 'D:\UE_5.8' -MobilePreview
+& .\Tools\CheckSpatial.ps1 -Executable 'D:\Gallery\Windows\DreamGUI_Gallery.exe' -CheckStreams
 ```
+
+第三条用当前 Win64 GPU 路径持续运行 18 秒，检查 2,500、5,000、7,500 三次启动记录、10 个分区、中心凝视点击和预热后至少两个动画窗口。计时文字更新后，按钮实例流应保持零上传。此项检查只保存日志。
 
 第一条用 Win64 打包版模拟摄像机凝视，第二条用同项目 Editor 的 D3D11 ES 3.1 预览验证 CPU 回退。两者都通过 `-NoHMD` 禁用真实头显。默认显式请求 GPU 时钟，分别检查 10,000 个 GPU 绑定和 10,000 个 CPU 绑定，再验证凝视点击和新截图。输出位于 `Saved/Spatial/<批次>/`。这是独立的功能检查，不能证明实际设备的帧率、立体图像、控制器跟踪或移动端图形驱动行为。
 

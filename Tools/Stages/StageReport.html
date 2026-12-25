@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>DreamGUI Gallery · 阶段对比</title>
+<style>
+:root{color-scheme:dark;--bg:#090e18;--card:#111a2a;--line:#28384e;--gray:#a9bad3;--text:#ecf2fc;--mint:#70eec5;--warm:#ffd381;--blue:#87b6ff}
+*{box-sizing:border-box}body{font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums}
+main{max-width:1340px;margin:auto;padding:36px 28px 60px}h1,h2,p{margin:0}h1{font-size:clamp(29px,4vw,46px);letter-spacing:-1px;margin-top:12px}h2{font-size:20px}
+header,.line,.controls,.brand,.toggles{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header,.line{justify-content:space-between}.brand{font-size:20px;font-weight:700}.brand b,.index{color:var(--mint);letter-spacing:2px;font-size:12px}
+.mark{display:flex;gap:4px;transform:rotate(-19deg);margin-right:3px}.mark i{width:6px;height:20px;background:#378af3;border-radius:2px}.mark i:nth-child(2){background:#3fcde8}.mark i:last-child{background:var(--mint)}
+p,small,footer,th,label,.muted{color:var(--gray)}p,footer{font-size:13px;margin-top:10px}#spec{font-size:14px;margin:3px 0 8px;overflow-wrap:anywhere}
+section,.controls{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:15px;padding:20px 24px}
+.controls{justify-content:space-between;background:#0d1625;padding:14px 18px;gap:14px 20px}.toggles{gap:4px}
+button,select{line-height:1.5;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;background:#202e44;color:#c4d4ec;border:none;padding:8px 13px;border-radius:7px}
+button:hover,select:hover{background:#32486a}button[aria-pressed=true]{background:var(--mint);color:#0c1930}
+:focus-visible{outline:2px solid var(--warm);outline-offset:2px}select{margin-left:7px;padding:7px;max-width:230px}
+.scroll{overflow:auto;margin-top:10px}table{width:100%;white-space:nowrap;border-collapse:separate;border-spacing:0;text-align:right;font-size:14px}
+td,th{padding:12px 10px;border-bottom:1px solid var(--line)}th{font-size:13px;font-weight:500}tr:last-child td{border-bottom:none}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;z-index:1;background:var(--card);padding-left:0}td:first-child{font-weight:600}td:last-child,th:last-child{padding-right:0}
+tbody tr:hover td{background:#16243a}.index{display:inline-block;min-width:34px;letter-spacing:1px}
+.rail{background:#263650;display:block;height:7px;border-radius:5px;overflow:hidden}.rail i{display:block;height:100%;background:linear-gradient(90deg,#387cea,#5cd5ee);border-radius:5px}
+.chart{min-width:130px;width:25%}.good{color:var(--mint)}.bad{color:var(--warm)}.accent,summary{color:var(--blue)}.large{font-size:20px;font-weight:650}
+#alert:not(:empty){margin-top:14px;padding:10px 14px;border-left:3px solid var(--warm);background:#211f21;font-size:14px;color:var(--warm)}
+#scope{margin-top:14px;color:var(--gray);font-size:14px}#scope b{font-weight:600}.badge{border:1px solid var(--line);border-radius:30px;padding:5px 13px;color:var(--gray);font-size:13px}
+summary{cursor:pointer;font-size:16px;font-weight:600}details+details{margin-top:14px}#sources article{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}#sources p{margin:4px 0}
+@media(max-width:760px){main{padding:20px 12px}section,.controls{padding:14px}button,select{font-size:13px;padding:7px 10px}td,th{padding:10px 8px}.large{font-size:17px}td:first-child,th:first-child{white-space:normal;min-width:106px;max-width:150px}.index{display:block}.chart{min-width:83px}}
+@media print{body{print-color-adjust:exact}.toggles button[aria-pressed=false]{display:none}section{break-inside:avoid}.scroll{overflow:visible}td,th{font-size:10px;padding:5px}.chart{min-width:60px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>DreamGUI <b>GALLERY</b></div><span id="count" class="badge"></span></header>
+<h1>10,000 Buttons <span class="muted">/</span> 阶段对比</h1>
+<p id="spec"></p>
+<div class="controls">
+<div class="toggles" role="group" aria-label="布局" id="layout"></div>
+<div class="toggles" role="group" aria-label="负载" id="motion"></div>
+<div class="toggles" role="group" aria-label="帧预算" id="hz"></div>
+</div>
+<div id="alert" role="status"></div>
+<section>
+<div class="line"><h2 id="headline"></h2><div class="line">
+<label>原始参照<select id="base"></select></label>
+<div class="toggles" role="group" aria-label="指标" id="metric"></div>
+</div></div>
+<div id="scope" aria-live="polite"></div>
+<div class="scroll" id="compare"></div>
+<p id="caption"></p>
+</section>
+<section>
+<div class="line"><h2>帧内开销与工作量</h2><div id="tab" class="toggles" role="group" aria-label="详细指标"></div></div>
+<div class="scroll" id="counters"></div><p id="hint"></p>
+</section>
+<section>
+<details><summary>全部布局与负载的改善率</summary>
+<div class="line"><p id="matrixTitle"></p><div class="toggles" role="group" aria-label="改善率参照" id="relative"></div></div>
+<div class="scroll" id="matrix"></div></details>
+</section>
+<section>
+<details><summary>逐轮波动与长帧</summary><div class="scroll" id="rounds"></div>
+<p>每行只使用该轮原始帧，改善率按主表所选指标对照同一轮次。换轮时可复用上一轮的最后一个布局，构建耗时可能沿用上次读数。单轮差异不代表统计显著性。</p></details>
+<details><summary>运行条件、来源与比较限制</summary><div id="sources"></div>
+<p>环境核对仅覆盖记录中的参数、布局和负载顺序。上传路径是实验变量。相同的工作负载标记来自清单声明，点击与命中计数不能证明像素一致，也无法排除驱动、温度、其他进程及启动顺序的影响。</p></details>
+</section>
+<footer>DreamGUI Gallery　/　Map 01　·　合并原始帧后，FPS = 1000 ÷ 平均毫秒。分位数取最近秩。预算达标按每帧实测时间 ≤ 1000 ÷ Hz 统计。未采集或条件不符的比较显示为 —。</footer>
+<noscript>请启用本地 JavaScript 查看交互报告。</noscript>
+</main>
+<script id="data" type="application/json">__STAGE_DATA__</script>
+<script>
+'use strict';
+const runs=JSON.parse(document.getElementById('data').textContent);
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(v,d=2)=>Number.isFinite(v)?v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const name=r=>'<span class="index">S'+r.stage+'</span>'+esc(r.name);
+const enabled=v=>v==null?'未知':String(v).toLowerCase()==='true'?'开':'关';
+const labels={ScreenSpace:'Screen',WorldSpace:'World',WorldSplit:'Split'};
+const motions={Still:'静止',Color:'变色',Wave:'波浪',Spin:'旋转',Input:'波浪 + 指针'};
+const metrics={fps:'FPS',meanMs:'均值 ms',p95Ms:'P95 ms',p99Ms:'P99 ms'};
+const layouts=Object.fromEntries(Object.entries(labels).filter(([k])=>runs.some(r=>r.rows[k+'/Wave'])));
+const state={layout:layouts.WorldSpace?'WorldSpace':Object.keys(layouts)[0],motion:'Wave',hz:'60',metric:'fps',tab:'cpu',base:0,relative:'base'};
+const tabs={
+ cpu:['线程与提交','GT、RT 和 GPU 可以并行，耗时不能相加。GPU 均值只使用正数样本。单位为 ms。',{gameMs:'GT',renderMs:'RT',gpuMs:'GPU',gpuSamples:'GPU 样本',animationMs:'动画',managerMs:'管理',submitMs:'提交',recordMs:'记录'}],
+ ui:['绘制与写入','UI 批次、顶点、上传量、数据纹理更新与区段修改为各轮每帧均值的平均。Flush 是采样区间内的调用总数。',{canvases:'画布',batches:'UI 批次',vertices:'顶点',uploadKiB:'上传 KiB',dataTextureUpdates:'行写入',rowBatchFlushes:'Flush 总计',sectionPatches:'区段修改',textureRegions:'纹理区域',textureCommands:'纹理命令'}],
+ mem:['内存与输入','进程工作集取各轮采样末读数的平均，峰值取进程启动以来的最高读数。点击数为各轮报告的校验计数之和，仅指针负载逐帧命中。',{processMiB:'工作集 MiB',peakProcessMiB:'峰值 MiB',buildMs:'构建 ms',probeClicks:'点击校验',sweepHits:'命中 / 采样帧'}],
+ ray:['射线','取各轮每帧计数的平均。射线收集耗时单位为 ms。',{rayQueries:'查询',rayVisuals:'视觉对象',rayTested:'检测',rayGatherMs:'收集 ms',rayBuilds:'构建',rayReuses:'复用'}],
+ inst:['实例','每帧平均计数。实例绘制和逻辑区段分别记录。',{instances:'实例',instanceDraws:'实例绘制',instanceSections:'实例区段',gpuAnimated:'GPU 动画'}]
+};
+function choices(id,options){
+ const box=$(id);
+ const focus=box.contains(document.activeElement);
+ box.replaceChildren();
+ for(const [key,text] of Object.entries(options)){
+  const btn=document.createElement('button');
+  btn.textContent=text;
+  btn.setAttribute('aria-pressed',state[id]===key);
+  btn.onclick=()=>{state[id]=key;render()};
+  box.append(btn);
+ }
+ if(focus)box.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+}
+function table(id,head,rows){
+ $(id).innerHTML='<table><thead><tr>'+head.map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+
+  rows.map(row=>'<tr>'+row.map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function reasons(a,b){
+ const issues=[];
+ if(a.workload!==b.workload)issues.push('负载标记不同');
+ if(a.meta.shots==null||b.meta.shots==null)issues.push('截图状态未知');
+ const keys=Object.keys(a.meta).filter(k=>a.meta[k]!==b.meta[k]).map(k=>k==='order'?'测试顺序':k);
+ if(keys.length)issues.push('参数不同（'+keys.join('、')+'）');
+ return issues;
+}
+const prior=r=>runs.filter(t=>t.stage<r.stage).at(-1);
+function change(a,b){
+ if(!a||!b||!b[state.metric])return null;
+ return (a[state.metric]/b[state.metric]-1)*100*(state.metric==='fps'?1:-1);
+}
+function delta(r,b,a,ref){
+ if(r===b)return '<span class="muted">参照</span>';
+ if(!b)return '—';
+ const issues=reasons(r,b);
+ if(issues.length)return '<span class="bad" title="'+esc(issues.join(' · '))+'">不可比</span>';
+ const v=change(a,ref);
+ if(v==null)return '—';
+ if(Math.abs(v)<0.05)return '≈ 0%';
+ return '<span class="'+(v>0?'good':'bad')+'">'+(v>0?'+':'')+num(v,1)+'%</span>';
+}
+function budget(row){
+ const hit=row.within[state.hz];
+ return '<span title="'+hit+' / '+row.frames+'">'+num(100*hit/row.frames,1)+'%</span>';
+}
+function matrix(base){
+ choices('relative',{base:'较原始',prior:'较前阶段'});
+ $('matrixTitle').textContent=metrics[state.metric]+' 改善率，点选左侧负载查看上方数据。';
+ const rows=[];
+ for(const layout in layouts)for(const motion in motions){
+  const key=layout+'/'+motion;
+  rows.push(['<button data-case="'+key+'" aria-pressed="'+(state.layout===layout&&state.motion===motion)+'">'+
+   labels[layout]+' / '+motions[motion]+'</button>',...runs.map(r=>{
+    const ref=state.relative==='base'?base:prior(r);
+    return delta(r,ref,r.rows[key],ref?.rows[key]);
+   })]);
+ }
+ table('matrix',['布局 / 负载',...runs.map(name)],rows);
+ $('matrix').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
+  [state.layout,state.motion]=btn.dataset.case.split('/');
+  render();
+  document.querySelector('.controls').scrollIntoView();
+ });
+}
+function render(){
+ const key=state.layout+'/'+state.motion, metric=state.metric, base=runs[state.base];
+ const data=runs.map(r=>r.rows[key]), max=Math.max(...data.map(d=>d?.[metric]||0));
+ const available=Object.entries(tabs).filter(([k,[,,fields]])=>Object.keys(fields).some(f=>data.some(d=>d?.[f]!=null)));
+ if(!available.some(([k])=>k===state.tab))state.tab='cpu';
+ choices('layout',layouts);choices('motion',motions);choices('hz',{'60':'60 Hz','90':'90 Hz','120':'120 Hz'});
+ choices('metric',metrics);choices('tab',Object.fromEntries(available.map(([k,[v]])=>[k,v])));
+ const m=base.meta;
+ $('spec').textContent='参照环境　'+[m.gpu,m.cpu,m.width+' × '+m.height,m.rhi,'UE '+m.engine.split('-')[0],m.configuration].join('　·　');
+ $('headline').textContent=labels[state.layout]+'　/　'+motions[state.motion];
+ const issues=runs.flatMap(r=>{
+  const list=reasons(r,base);
+  if(!r.rows[key])list.push('无此布局');
+  return list.length?[r.name+' · '+list.join(' · ')]:[];
+ });
+ $('alert').textContent=issues.length?'对比限制　'+issues.join('　｜　'):'';
+ const changes=data.flatMap((d,i)=>i===state.base||!d||!data[state.base]||reasons(runs[i],base).length?[]:[change(d,data[state.base])]);
+ const up=changes.filter(v=>v>=.05).length,down=changes.filter(v=>v<=-.05).length;
+ $('scope').innerHTML='相对参照　<b class="good">'+up+' 项改善</b>　<b class="bad">'+down+' 项倒退</b>　'+
+  (changes.length-up-down)+' 项近似持平　·　预算 '+num(1000/state.hz)+' ms　·　'+(metric==='fps'?'帧率越高越好':'耗时越低越好');
+ const extra=Object.keys(metrics).filter(k=>k!==metric);
+ table('compare',['阶段 / 变体',metrics[metric],'相对长度','较原始','较前阶段',...extra.map(k=>metrics[k]),'达标率'],
+  runs.map((r,i)=>{
+   const d=data[i],p=prior(r);
+   if(!d)return [name(r),...Array(8).fill('—')];
+   return [name(r),'<span class="large">'+num(d[metric],metric==='fps'?1:2)+'</span>',
+    '<div class="rail"><i style="width:'+100*d[metric]/max+'%"></i></div>',delta(r,base,d,data[state.base]),
+    delta(r,p,d,p?.rows[key]),...extra.map(k=>num(d[k],k==='fps'?1:2)),budget(d)];
+  }));
+ $('compare').querySelectorAll('tr>:nth-child(3)').forEach(cell=>cell.className='chart');
+ $('caption').textContent='正值表示改善。'+(metric==='fps'?'按 FPS 增幅计算。':'按帧耗时降幅计算。')+'前阶段取上一阶段最后一条记录。差异小于 0.05% 显示为近似持平。';
+ const [,hint,fields]=tabs[state.tab],cols=Object.keys(fields).filter(k=>data.some(d=>d?.[k]!=null));
+ table('counters',['阶段 / 变体',...cols.map(k=>fields[k])],runs.map((r,i)=>[name(r),...cols.map(k=>{
+  const d=data[i];
+  if(!d)return '—';
+  if(k==='sweepHits')return state.motion==='Input'?d.sweepHits+' / '+d.frames:'—';
+  return num(d[k],['probeClicks','canvases','gpuSamples','rowBatchFlushes'].includes(k)?0:k.endsWith('Ms')?3:2);
+ })]));
+ $('hint').textContent=hint;
+ matrix(base);
+ const sameRound=(ref,d)=>ref?.rows[key]?.details.find(t=>t.round===d.round);
+ table('rounds',['阶段 / 变体','轮次','帧数','FPS','均值','P50','P95','P99','最长','达标率','较原始','较前阶段','构建 ms','工作集 MiB','峰值 MiB'],
+  runs.flatMap((r,i)=>(data[i]?.details||[]).map(d=>[name(r),'R'+d.round,d.frames,num(d.fps,1),
+   ...['meanMs','p50Ms','p95Ms','p99Ms','worstMs'].map(k=>num(d[k])),budget(d),
+   delta(r,base,d,sameRound(base,d)),delta(r,prior(r),d,sameRound(prior(r),d)),num(d.buildMs),num(d.processMiB),num(d.peakProcessMiB)])));
+}
+$('count').textContent=new Set(runs.map(r=>r.stage)).size+' 阶段　/　'+runs.length+' 组　/　'+num(runs.reduce((sum,r)=>sum+r.frames,0),0)+' 帧';
+$('sources').innerHTML=runs.map((r,i)=>{
+ const m=r.meta;
+ if(r.stage===0)$('base').add(new Option(r.name,i));
+ return '<article>'+name(r)+'　<span class="muted">'+esc(r.source)+'　'+esc(r.revision)+'</span>'+
+  '<p>'+esc([m.engine,m.gpu,m.cpu,m.rhi,m.configuration,enabled(m.editorBinary)==='开'?'Editor -game':'Win64',m.width+' × '+m.height].join(' · '))+'</p>'+
+  '<p>'+esc([m.columns+' × '+m.rows+' 按钮',m.rounds+' 轮 / 预热 '+m.warmupFrames+' / 采样 '+m.sampleFrames,'工作负载 '+r.workload,'行合并 '+enabled(r.batching),
+  'HUD '+enabled(m.hud),'自动分层 '+enabled(m.autoLayers),'截图 '+enabled(m.shots),'Trace '+enabled(m.trace)].join(' · '))+'</p>'+
+  '<p>'+esc(Object.keys(m).filter(k=>k.includes('.')).map(k=>k+' = '+m[k]).join(' · '))+'</p>'+
+  (r.note?'<p class="accent">'+esc(r.note)+'</p>':'')+'</article>';
+}).join('');
+$('base').onchange=ev=>{state.base=Number(ev.target.value);render()};
+render();
+</script>
+</body>
+</html>

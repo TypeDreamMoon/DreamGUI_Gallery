@@ -376,6 +376,9 @@ bool FGallerySession::BuildField(int32 End)
 		{
 			// Materialize each strip on its first frame. A collapsed grid defers all
 			// geometry work until the last row and can starve OpenXR's frame loop.
+			// The live time label belongs to the parent. Give the grid its own
+			// nested draw list so changing a glyph cannot repack 10,000 instances.
+			Grid->AddComponent<UDreamCanvas>();
 			Grid->SetVisibility(EDreamWidgetVisibility::HitTestInvisible);
 			RegisterDreamWidgetHierarchy(Grid);
 			if (!StartSpatial()) return false;

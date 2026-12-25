@@ -148,7 +148,11 @@ void FGalleryShowcase::Home()
 		auto* Event = Hit(Card, [this, Kind]() { Go(Kind); }, false);
 		Event->GetOnPointerEnterEvent().AddLambda([Weak, Token, I](UDreamPointerEventData*)
 		{
-			if (auto View=Weak.Pin(); View && View->Epoch == Token) View->HoverCard = I;
+			if (auto View=Weak.Pin(); View && View->Epoch == Token)
+			{
+				View->HoverCard = I;
+				View->KeyCard = -1;
+			}
 		});
 		Event->GetOnPointerExitEvent().AddLambda([Weak, Token, I](UDreamPointerEventData*)
 		{
@@ -167,7 +171,8 @@ void FGalleryShowcase::Home()
 		Line(529, 262, 529, 274, 3., Theme, Panel);
 		Animate.Add([this, I, Theme, Card, Arrow](double)
 		{
-			const bool bOver = HoverCard == I;
+			const bool bOver = (KeyCard >= 0 ? KeyCard : HoverCard) == I;
+			Card->SetBodyColor(bOver ? Mix(Surface, Theme, .09) : Surface);
 			Card->SetBorderColor(bOver ? Theme : Edge);
 			Arrow->SetBodyColor(Alpha(Theme, bOver ? 92 : 25));
 		});

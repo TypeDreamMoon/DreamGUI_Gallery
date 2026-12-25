@@ -89,6 +89,7 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 	void UpdateInspection(bool bFirst);
 	int32 LastVisited = 1;
 	int32 HoverCard = -1;
+	int32 KeyCard = -1;
 	double Age = 0.;
 	FGalleryFlight Flight;
 	FGalleryMotionLab Motion;

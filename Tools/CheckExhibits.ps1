@@ -56,7 +56,7 @@ $steps = [int]$Matches[1]
 $source = [IO.Path]::GetFullPath($Matches[2].Trim())
 $expectedParent = Join-Path $cwd 'Saved\ExhibitTour'
 if ($PSCmdlet.ParameterSetName -eq 'Package') { $expectedParent = Join-Path $cwd 'DreamGUI_Gallery\Saved\ExhibitTour' }
-if ($steps -lt 50 -or (Split-Path $source -Leaf) -notmatch '^\d{8}-\d{6}-[A-Fa-f0-9]{8}$' -or
+if ($steps -lt 53 -or (Split-Path $source -Leaf) -notmatch '^\d{8}-\d{6}-[A-Fa-f0-9]{8}$' -or
     (Split-Path $source -Parent) -ne [IO.Path]::GetFullPath($expectedParent)) { throw 'Unexpected test coverage or image path.' }
 foreach ($name in '00-Gallery','00-Guide','00-Alternate','01-Buttons','02-Flight','03-Motion','04-Signals','05-Type','05-Poster','06-Cargo','07-Inspector') {
     $png = Get-Item -LiteralPath (Join-Path $source "$name.png")

@@ -6,6 +6,10 @@
 #include "Controls/DreamTextInput.h"
 #include "Core/DreamUIFontData_FreeTypeRender.h"
 #include "Event/DreamUIInputUser.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
+#include "InputKeyEventArgs.h"
 #include "Extensions/DreamWorldBatch.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
@@ -225,7 +229,23 @@ void FGalleryShowcase::TestTick()
 			S.Owner.GetButtonCount() == 10000 && S.VerifyDrawnFaces() == 10000, TEXT("legacy Blueprint layout and motion"));
 		S.Owner.ShowExhibit(EGalleryPage::Home);
 	}
-	if (At == 999)
+	auto PressKey = [&](int32 When, const FKey& Code)
+	{
+		if (At != When && At != When+1) return;
+		auto* Client = S.Owner.GetWorld()->GetGameViewport();
+		if (!Client || !Client->Viewport) { S.Failure(TEXT("Missing game viewport")); return; }
+		const FInputDeviceId Device = IPlatformInputDeviceMapper::Get().GetDefaultInputDevice();
+		Client->InputKey(FInputKeyEventArgs(Client->Viewport, Device, Code, At == When ? IE_Pressed : IE_Released,
+			At == When ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+	};
+	PressKey(990, EKeys::Right);
+	if (At == 996) Check(KeyCard == 1, TEXT("arrow focus from the previous wall"));
+	PressKey(998, EKeys::Enter);
+	if (At == 1006) Check(Page == EGalleryPage::Flight, TEXT("confirm a highlighted card"));
+	PressKey(1010, EKeys::PageDown);
+	if (At == 1019) Check(Page == EGalleryPage::Motion, TEXT("jump to next exhibit"));
+	PressKey(1023, EKeys::G);
+	if (At == 1032)
 	{
 		Check(Page == EGalleryPage::Home && !WorldDisplay.IsValid() && !S.Input->GetTextTarget(), TEXT("clean exit to home"));
 		if (S.bRequestExit) return;

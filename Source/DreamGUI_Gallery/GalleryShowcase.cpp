@@ -59,7 +59,7 @@ void FGalleryShowcase::Release()
 	Animate.Reset();
 	AfterRegister.Reset();
 	Cargo.Drag = Cargo.DragPointer = Cargo.Drop = INDEX_NONE;
-	HoverCard = -1;
+	HoverCard = KeyCard = -1;
 	for (auto& Fader : Faders) Fader = nullptr;
 	for (auto& Beacon : Beacons) Beacon = nullptr;
 	for (auto& Slot : Slots) Slot = nullptr;
@@ -176,13 +176,13 @@ void FGalleryShowcase::NavKeys()
 {
 	if (!S.Player.IsValid() || S.Running() || (S.Input.IsValid() && S.Input->GetTextTarget())) return;
 	auto KeyDown = [&](const FKey& Button) { return S.Player->WasInputKeyJustPressed(Button); };
-	if (KeyDown(EKeys::G) || KeyDown(EKeys::Escape))
+	if (KeyDown(EKeys::G) || KeyDown(EKeys::Escape) || KeyDown(EKeys::Gamepad_FaceButton_Right))
 	{
 		if (Page != EGalleryPage::Home || bHelp) { bHelp = false; Go(EGalleryPage::Home); }
 		return;
 	}
-	if (KeyDown(EKeys::PageUp)) { bHelp = false; Go(EGalleryPage((int32(Page) + 4) % 6 + 1)); return; }
-	if (KeyDown(EKeys::PageDown)) { bHelp = false; Go(EGalleryPage(int32(Page) % 6 + 1)); return; }
+	if (KeyDown(EKeys::PageUp) || KeyDown(EKeys::Gamepad_LeftShoulder)) { bHelp = false; Go(Page == EGalleryPage::Home ? EGalleryPage::Cargo : EGalleryPage((int32(Page) + 4) % 6 + 1)); return; }
+	if (KeyDown(EKeys::PageDown) || KeyDown(EKeys::Gamepad_RightShoulder)) { bHelp = false; Go(EGalleryPage(int32(Page) % 6 + 1)); return; }
 	if (Page == EGalleryPage::Buttons) return;
 	if (KeyDown(EKeys::R)) ResetPage();
 	if (KeyDown(EKeys::D)) { bInspect = !bInspect; bRebuild = true; }
@@ -195,7 +195,21 @@ void FGalleryShowcase::NavKeys()
 		{
 			if (KeyDown(Keys[I])) { bHelp = false; Go(EGalleryPage(I+1)); return; }
 		}
-		if (KeyDown(EKeys::Enter)) { bHelp = false; Go(EGalleryPage(LastVisited)); }
+		const bool bRight = KeyDown(EKeys::Right) || KeyDown(EKeys::Gamepad_DPad_Right);
+		const bool bLeft = KeyDown(EKeys::Left) || KeyDown(EKeys::Gamepad_DPad_Left);
+		const bool bUp = KeyDown(EKeys::Up) || KeyDown(EKeys::Gamepad_DPad_Up);
+		const bool bDown = KeyDown(EKeys::Down) || KeyDown(EKeys::Gamepad_DPad_Down);
+		if (!bHelp && (bLeft || bRight || bUp || bDown))
+		{
+			if (KeyCard < 0) KeyCard = HoverCard >= 0 ? HoverCard : LastVisited-1;
+			if (bUp || bDown) KeyCard = (KeyCard + 3) % 6;
+			else KeyCard = (KeyCard / 3)*3 + (KeyCard % 3 + (bLeft ? 2 : 1)) % 3;
+		}
+		if (KeyDown(EKeys::Enter) || KeyDown(EKeys::Gamepad_FaceButton_Bottom))
+		{
+			bHelp = false;
+			Go(EGalleryPage(KeyCard < 0 ? LastVisited : KeyCard + 1));
+		}
 	}
 }
 
@@ -284,7 +298,7 @@ void FGalleryShowcase::Footer()
 		L(TEXT("6 exhibits     /     Native DreamGUI controls"), TEXT("6 个展项    /    DreamGUI 原生控件")) :
 		L(TEXT("Settings are kept until you exit the gallery."), TEXT("离开展项后，本次运行中的设置会保留。")), Muted);
 	Text(893, 1036, 947, 20, Page == EGalleryPage::Home ?
-		L(TEXT("1 - 6    Open       /       Enter    Resume last exhibit"), TEXT("1 - 6    进入场景       /       Enter    返回上次展项")) :
+		L(TEXT("1 - 6    Open       /       Arrows    Select       /       Enter    Confirm"), TEXT("1 - 6    进入场景       /       方向键    选择       /       Enter    确认")) :
 		L(TEXT("PgUp / PgDn    Switch       /       G    Gallery       /       R    Reset"), TEXT("PgUp / PgDn    切换场景       /       G    展厅       /       R    重置")), Muted, false, HAlign::Right);
 }
 

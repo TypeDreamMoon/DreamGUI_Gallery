@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Extensions/DreamSurfacePicker.h"
 #include "UObject/StrongObjectPtr.h"
 
 class UDreamWidget;
@@ -43,6 +44,17 @@ struct FGalleryStudioState
 	bool bSpin = false;
 	bool bPhoto = false;
 	double Open = 0.;
+	bool bLab = false;
+	bool bGuides = true;
+	bool bExplode = false;
+	bool bWave = false;
+	FColor PreviousPaint = FColor::White;
+	FVector WaveOrigin = FVector::ZeroVector;
+	double WaveAge = 0.;
+	double WaveEnd = 500.;
+	void BeginWave(int32 Tone,FVector Center);
+	void SwitchMode();
+	double Separation = 0.;
 	double Angle = 41.;
 	double TargetAngle = 41.;
 	double Elevation = 8.2;
@@ -58,7 +70,27 @@ struct FGalleryStudioScene
 	explicit FGalleryStudioScene(FGallerySession& Session, FGalleryStudioState& Setup) : S(Session), State(Setup) {}
 	TWeakObjectPtr<AActor> Rig;
 	TWeakObjectPtr<USceneComponent> Podium;
-	TWeakObjectPtr<USceneComponent> Doors[2][2];
+	TWeakObjectPtr<UProceduralMeshComponent> Room;
+	FVector Viewer = FVector::ZeroVector;
+	FQuat Facing = FQuat::Identity;
+	bool bTracked = false;
+	enum EPart : uint8 { Chassis, Bonnet, DoorL, DoorR, FrontL, FrontR, RearL, RearR, Wing, PartCount };
+	struct FComponent
+	{
+		TWeakObjectPtr<UProceduralMeshComponent> Mesh[2];
+		FDreamSurfacePicker Picker;
+	};
+	struct FContact
+	{
+		int32 Part = INDEX_NONE;
+		FDreamSurfaceHit Hit;
+		bool IsPaint() const;
+	};
+	FComponent Parts[PartCount];
+	bool BuildPickers();
+	bool Trace(FVector Origin,FVector Direction,FContact& Out,double MaxDistance=10000.) const;
+	FTransform PartPose(int32 Part) const;
+	void PoseParts();
 	TWeakObjectPtr<UMaterialInstanceDynamic> BodyMaterial, FloorMaterial;
 	FTransform Previous;
 	float PreviousFOV = 90.f;

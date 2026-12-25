@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "Core/Components/DreamWidget.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAutoStudio, Log, All);
@@ -28,6 +29,27 @@ void FGalleryStudioState::Preset(double Target)
 {
 	bSpin=false;
 	TargetAngle=Angle+FMath::FindDeltaAngleDegrees(Angle,Target);
+}
+
+void FGalleryStudioState::BeginWave(int32 Tone,FVector Center)
+{
+	if (Tone<0 || Tone>=UE_ARRAY_COUNT(GalleryStudio::Finishes) || Center.ContainsNaN()) return;
+	PreviousPaint=PaintColor();
+	Color=Tone;
+	WaveOrigin=Center;
+	WaveAge=0.;
+	// Every point of the closed car is in this rest-space envelope. Finish
+	// only after even the furthest corner has crossed the feathered front.
+	WaveEnd=(Center.GetAbs()+FVector(235.,117.,135.)).Size()+34.;
+	bWave=PaintColor()!=PreviousPaint;
+}
+
+void FGalleryStudioState::SwitchMode()
+{
+	bLab=!bLab;
+	bPhoto=bExplode=bSpin=bWave=false;
+	Separation=0.;
+	TargetAngle=Angle;
 }
 
 bool FGalleryStudioScene::Build()
@@ -79,37 +101,47 @@ bool FGalleryStudioScene::Build()
 		FSurface Interior, Floor;
 		Interior.Room();
 		Floor.Quad({-1500,-1400,0},{1500,-1400,0},{1500,1400,0},{-1500,1400,0},White);
-		Install(Origin,Surround,Interior);
+		Room=Install(Origin,Surround,Interior);
 		Install(Origin,FloorMaterial.Get(),Floor);
 	}
 	Podium=Group(Origin);
-	FSurface Car, Leaves[2];
-	Car.Shell();
-	for (int32 Side=0; Side<2; ++Side)
+	FSurface Sections[PartCount];
+	Sections[Chassis].Shell();
+	Sections[Bonnet].Hood();
+	Sections[Wing].Wing();
+	for (int32 I=0; I<2; ++I)
 	{
-		const double Sign=Side==0?-1.:1.;
-		Leaves[Side].Doors(Sign);
-		for (double X : {-Axle,Axle})
+		const double Sign=I==0?-1.:1.;
+		Sections[DoorL+I].Doors(Sign);
+		for (int32 AxleIndex=0; AxleIndex<2; ++AxleIndex)
 		{
-			TGuardValue<FTransform> Local(Car.Frame,FTransform(FVector(X,Sign*84.,HubZ)));
-			Car.Wheel(Sign);
+			auto& Wheel=Sections[FrontL+2*AxleIndex+I];
+			Wheel.Frame=FTransform(FVector(AxleIndex==0?-Axle:Axle,Sign*84.,HubZ));
+			Wheel.Wheel(Sign);
 		}
 	}
-	// The reflected assembly shares the three meshes' paint instance and mirrors
-	// their articulation under a translucent platform. No scene capture is needed.
+	// All parts are authored in the same rest frame. Extra UVs carry those
+	// coordinates through door hinges, wheel travel and mirrored transforms.
+	for (auto& Section : Sections)
+	{
+		for (auto& V : Section.Data.ProcVertexBuffer)
+		{
+			V.UV1=FVector2D(V.Position.X,V.Position.Y);
+			V.UV2=FVector2D(V.Position.Z,0.);
+		}
+	}
 	for (int32 Reflection=0; Reflection<2; ++Reflection)
 	{
 		auto* Assembly=Group(Podium.Get());
 		if (Reflection) Assembly->SetRelativeScale3D({1.,1.,-1.});
-		Install(Assembly,BodyMaterial.Get(),Car);
-		for (int32 Side=0; Side<2; ++Side)
-			Doors[Reflection][Side]=Install(Assembly,BodyMaterial.Get(),Leaves[Side]);
+		for (int32 Index=0; Index<PartCount; ++Index)
+			Parts[Index].Mesh[Reflection]=Install(Assembly,BodyMaterial.Get(),Sections[Index]);
 	}
 	for (auto* Panel : { &Wall,&Paint,&Controls }) Panel->Mount=Group(Origin);
 	Wall.Mount->SetWorldTransform(FTransform(FRotator::ZeroRotator,FVector(493,-50,189),FVector(.635)));
 	bBuilt=true;
 	Step(0.);
-	UE_LOG(LogAutoStudio,Display,TEXT("STUDIO READY triangles=%d meshes=8"),Triangles);
+	UE_LOG(LogAutoStudio,Display,TEXT("STUDIO READY triangles=%d meshes=%d"),Triangles,2+2*int32(PartCount));
 	return true;
 }
 
@@ -130,31 +162,52 @@ void FGalleryStudioScene::Step(double Delta)
 	A.Range=FMath::FInterpTo(A.Range,A.TargetRange,Delta,10.);
 	A.Elevation=FMath::Clamp(A.Elevation,2.5,32.);
 	A.Open=FMath::FInterpConstantTo(A.Open,A.bDoors?1.:0.,Delta,1.24);
-	Podium->SetRelativeRotation(FRotator(0,A.Angle,0));
-	const double Lift=FMath::SmoothStep(0.,1.,A.Open);
-	for (int32 Side=0; Side<2; ++Side)
-	{
-		const double Sign=Side==0?-1.:1.;
-		const FQuat Q=FRotator(44.*Lift,Sign*24.*Lift,-Sign*9.*Lift).Quaternion();
-		const FVector H=Pivot(Sign);
-		for (auto& Pair : Doors)
-			Pair[Side]->SetRelativeLocationAndRotation(H-Q.RotateVector(H),Q);
-	}
+	const double SpinAngle=A.bLab && !bTracked ? 0. : A.Angle;
+	Podium->SetRelativeRotation(FRotator(0,SpinAngle,0));
+	Room->SetVisibility(!A.bLab);
+	A.Separation=FMath::FInterpConstantTo(A.Separation,A.bExplode?1.:0.,Delta,.90);
+	PoseParts();
 	auto* Body=BodyMaterial.Get();
 	Body->SetVectorParameterValue(TEXT("Pigment"),FLinearColor::FromSRGBColor(A.PaintColor()));
+	Body->SetScalarParameterValue(TEXT("Lab"),A.bLab?1.f:0.f);
 	Body->SetScalarParameterValue(TEXT("Satin"),A.bSatin?1.f:0.f);
+	if (A.bWave)
+	{
+		A.WaveAge+=Delta;
+		if (A.WaveAge>=1.) A.bWave=false;
+		Body->SetVectorParameterValue(TEXT("SourcePaint"),FLinearColor::FromSRGBColor(A.PreviousPaint));
+		Body->SetVectorParameterValue(TEXT("WaveOrigin"),FLinearColor(float(A.WaveOrigin.X),float(A.WaveOrigin.Y),float(A.WaveOrigin.Z),1.f));
+	}
+	Body->SetScalarParameterValue(TEXT("WaveRadius"),A.bWave?float(FMath::Max(.001,A.WaveAge*A.WaveEnd)):0.f);
 	Body->SetScalarParameterValue(TEXT("Alloy"),A.bBronze?1.f:0.f);
 	Body->SetScalarParameterValue(TEXT("Lamps"),A.bLights?1.f:0.f);
 	FloorMaterial->SetScalarParameterValue(TEXT("Lamps"),A.bLights?1.f:0.f);
-	FloorMaterial->SetScalarParameterValue(TEXT("Spin"),float(FMath::DegreesToRadians(A.Angle)));
+	FloorMaterial->SetScalarParameterValue(TEXT("Spin"),float(FMath::DegreesToRadians(SpinAngle)));
+	FloorMaterial->SetScalarParameterValue(TEXT("Lab"),A.bLab?1.f:0.f);
+	FloorMaterial->SetScalarParameterValue(TEXT("Separation"),float(FMath::SmoothStep(0.,1.,A.Separation)));
 
 	constexpr double Focal=2200.;
 	const double Fit=GalleryLayout::Fit(S.Viewport);
-	const FRotator View(-A.Elevation,0,0);
-	const FVector Focus(0,A.bPhoto?0.:A.Range*.081,73.);
-	const FVector Eye=Focus-View.Vector()*A.Range;
+	const double Spread=FMath::SmoothStep(0.,1.,A.Separation);
+	// The inspection camera physically circles the vehicle. In a headset keep
+	// the player stationary and rotate the display instead.
+	const bool bOrbit=A.bLab && !bTracked;
+	const FRotator View(bTracked?0.:-(A.Elevation+(A.bLab?6.+7.*Spread:0.)),bOrbit?-A.Angle:0.,0.);
+	const double Distance=(A.bLab?.925:1.)*A.Range+Spread*445.;
+	FVector Focus(0.,A.bPhoto || A.bLab?0.:A.Range*.081,bTracked?151.:A.bLab?39.+Spread*18.:73.);
+	if (A.bLab && !A.bPhoto && !bTracked)
+		Focus+=View.RotateVector(FVector(0.,20.*(1.-Spread),0.));
+	const FVector Eye=Focus-View.Vector()*Distance;
 	S.Camera->SetActorLocationAndRotation(Eye,View);
 	S.Camera->GetCameraComponent()->SetFieldOfView(float(FMath::RadiansToDegrees(2.*FMath::Atan(S.Viewport.X*.5/(Fit*Focal)))));
+	Viewer=Eye;
+	Facing=View.Quaternion();
+	if (bTracked && S.Player.IsValid())
+	{
+		FRotator Head;
+		S.Player->GetPlayerViewPoint(Viewer,Head);
+		Facing=Head.Quaternion();
+	}
 	// The console follows the viewing rail. Both panels remain distinct physical
 	// planes in the room with perspective, parallax and depth-tested world rays.
 	auto Dock=[&](FPanel& Panel,double Depth,double X,double Y,FRotator Cant)

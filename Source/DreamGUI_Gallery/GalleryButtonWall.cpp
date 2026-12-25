@@ -124,6 +124,14 @@ bool FGallerySession::Start(APlayerController* PC)
 	bBatchRows = Owner.bBatchRectWrites;
 	if (FParse::Param(Args, TEXT("GalleryBatchRows"))) bBatchRows = true;
 	if (FParse::Param(Args, TEXT("GalleryImmediate"))) bBatchRows = false;
+	FString Requested;
+	FParse::Value(Args, TEXT("GalleryRenderer="), Requested);
+	if (Requested.Equals(TEXT("Instanced"), ESearchCase::IgnoreCase)) Renderer = EGalleryRenderer::Instanced;
+	else if (!Requested.IsEmpty() && !Requested.Equals(TEXT("Mesh"), ESearchCase::IgnoreCase))
+	{
+		UE_LOG(LogButtonField, Error, TEXT("Unknown GalleryRenderer %s"), *Requested);
+		return false;
+	}
 	bHudVisible = !FParse::Param(Args, TEXT("GalleryNoHUD"));
 	bTilt = Owner.bTiltWorld || FParse::Param(Args, TEXT("GalleryTilt"));
 	Space = Owner.StartSpace;
@@ -238,6 +246,26 @@ void FGallerySession::SelectSpace(EGallerySpace NewSpace)
 	Paint(0);
 }
 
+const TCHAR* FGallerySession::RendererName() const
+{
+	return Renderer == EGalleryRenderer::Mesh ? TEXT("Mesh") : TEXT("Instanced");
+}
+
+void FGallerySession::CycleRenderer()
+{
+	if (!bFieldBuilt || Running()) return;
+	Renderer = Renderer == EGalleryRenderer::Mesh ? EGalleryRenderer::Instanced : EGalleryRenderer::Mesh;
+	for (const FGalleryTile& Tile : Tiles)
+	{
+		Tile.Face->SetUseRectInstancing(Renderer != EGalleryRenderer::Mesh);
+	}
+	bRepaint = true;
+	LiveFrames.Reset();
+	Plot.Reset();
+	PreviousTick = 0;
+	UE_LOG(LogButtonField, Display, TEXT("Gallery renderer %s"), RendererName());
+}
+
 void FGallerySession::SelectMotion(EGalleryMotion NewMotion)
 {
 	Motion = NewMotion;
@@ -331,6 +359,7 @@ bool FGallerySession::BuildField()
 		Face->SetCornerRadiusUnitMode(EDreamRectBlockUnitMode::Value);
 		Face->SetCornerRadius(FVector4(1.65, 1.65, 1.65, 1.65));
 		Face->SetRaycastTarget(true);
+		Face->SetUseRectInstancing(Renderer != EGalleryRenderer::Mesh);
 		UUIButton* Button = Tile->AddComponent<UUIButton>();
 		Button->SetAnimDuration(0.f);
 		Button->SetUseFocusRing(false);

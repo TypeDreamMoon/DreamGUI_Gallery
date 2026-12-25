@@ -89,7 +89,6 @@ void FGallerySession::BuildOverlay()
 	Box(Layer, 412, 32, 1, 32, Divider);
 	Text(NAME_None, TEXT("01"), 443, 48, 45, 22, Dim, Align::Left, true);
 	Text(NAME_None, TEXT("10,000 Buttons"), 493, 47, 400, 33, Main, Align::Left, true);
-	Text(NAME_None, TEXT("125  x  80"), 973, 48, 157, 21, Soft, Align::Right);
 	Box(Layer, 1165, 38, 1, 20, Divider);
 	Text(TEXT("Size"), TEXT("1920 x 1080"), 1188, 48, 251, 21, Muted, Align::Right);
 
@@ -150,7 +149,8 @@ void FGallerySession::BuildOverlay()
 		auto* Label = Text(NAME_None, Caption, Left, Top + Height*.5, Width, Size, Soft, Align::Center, true);
 		Pills.Add({Action, Face, Label});
 	};
-	Control(EGalleryAction::RowWrites, TEXT("Batched uploads    U"), 773, 26, 235, 44, 18);
+	Control(EGalleryAction::RowWrites, TEXT("Batched uploads    U"), 773, 26, 225, 44, 17);
+	Control(EGalleryAction::Renderer, TEXT("Mesh   I"), 1008, 26, 148, 44, 17);
 	Text(NAME_None, TEXT("RENDER SPACE"), X, 611, 240, 17, Muted, Align::Left, true);
 	Text(TEXT("Canvas"), TEXT("1 canvas"), X+135, 611, 241, 17, Mint, Align::Right);
 	Control(EGalleryAction::Screen, TEXT("Screen"), X, 640, 120, 52, 21);
@@ -242,6 +242,12 @@ void FGallerySession::UpdateOverlay(bool bForce)
 			Pill.Face->SetBodyColor(bOver && !bActive ? Over : Navy);
 			Pill.Label->SetColor(bBatchRows ? Mint : Gold);
 			Pill.Label->SetText(FText::FromString(bBatchRows ? TEXT("Batched uploads   U") : TEXT("Immediate uploads   U")));
+		}
+		if (Action == EGalleryAction::Renderer)
+		{
+			const bool Fallback = Renderer != EGalleryRenderer::Mesh && LastLive.Fps > 0 && LastLive.Instances < 1.;
+			Pill.Label->SetColor(Fallback ? Gold : Mint);
+			Pill.Label->SetText(FText::FromString(FString::Printf(TEXT("%s   I"), Fallback ? TEXT("CPU fallback") : RendererName())));
 		}
 		if (bCompare) Pill.Label->SetText(FText::FromString(bActive ? TEXT("Cancel run     B") : TEXT("Run comparison     B")));
 		if (Action == EGalleryAction::Pause) Pill.Label->SetText(FText::FromString(bStill ? TEXT("Play") : TEXT("Pause")));

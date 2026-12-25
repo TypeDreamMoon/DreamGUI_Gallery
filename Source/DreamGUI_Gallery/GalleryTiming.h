@@ -48,6 +48,11 @@ struct FGalleryLiveStats
 	double GeometryCopies = 0;
 	double Rebuilds = 0;
 	double Refreshes = 0;
+	double Instances = 0;
+	double InstanceDraws = 0;
+	double InstanceSections = 0;
+	double InstanceFallbacks = 0;
+	double InstanceKiB = 0;
 	double SectionPatches = 0;
 	double RayQueries = 0;
 	double RayVisuals = 0;
@@ -75,6 +80,7 @@ struct FGalleryResult
 	FGalleryLiveStats Stats;
 	double ProcessMiB = 0;
 	double PeakProcessMiB = 0;
+	FString Renderer = TEXT("Mesh");
 };
 
 namespace GalleryTiming

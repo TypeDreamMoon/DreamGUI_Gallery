@@ -56,6 +56,7 @@ void FGallerySession::HandleControls()
 	else if (Key(EKeys::S)) Queue(EGalleryAction::Spin);
 	else if (Key(EKeys::C)) Queue(EGalleryAction::Color);
 	else if (Key(EKeys::U)) Queue(EGalleryAction::RowWrites);
+	else if (Key(EKeys::I)) Queue(EGalleryAction::Renderer);
 	else if (Key(EKeys::T)) Queue(EGalleryAction::Tilt);
 	else if (Key(EKeys::H) && !Running())
 	{
@@ -105,6 +106,7 @@ void FGallerySession::HandleControls()
 		if (Motion == EGalleryMotion::Still) SelectMotion(EGalleryMotion::Wave);
 		else bPaused = !bPaused;
 		break;
+	case EGalleryAction::Renderer: CycleRenderer(); break;
 	case EGalleryAction::RowWrites:
 		if (Manager.IsValid())
 		{
@@ -371,6 +373,7 @@ void FGallerySession::Advance()
 		const auto EndStats = DreamUIRenderStats::TakeSnapshot(false);
 		CloseRegion();
 		FGalleryResult Row{ C, CanvasCount(), LastBuildMs, VerifiedClicks, SweepHits, int32(Manager->GetRectRowBatchPasses() - FlushAtStart), MoveTemp(Samples), {} };
+		Row.Renderer = RendererName();
 		Row.Stats.Calculate(Row.Frames, StartStats, EndStats);
 		const FDreamCanvasRaycastStats Rays = UDreamBaseRaycaster::GetCanvasRaycastStats();
 		const double N = double(Row.Frames.Num());
@@ -393,6 +396,17 @@ void FGallerySession::Advance()
 			C.Round, GalleryTiming::Name(C.Space), GalleryTiming::Name(C.Motion), int32(C.bSweep),
 			Row.Stats.Fps, Row.Stats.FrameMs, Row.Stats.P95, Row.Stats.Gpu, Row.Stats.Batches, Row.Stats.Vertices, SweepHits, PerCaseFrames,
 			Row.ProcessMiB, Row.PeakProcessMiB);
+		if (Renderer != EGalleryRenderer::Mesh)
+		{
+			UE_LOG(LogGalleryRun, Display, TEXT("GALLERY RECT path=%s instances=%.3f draws=%.3f sections=%.3f fallbacks=%.3f uploadKiB=%.3f"),
+				RendererName(), Row.Stats.Instances, Row.Stats.InstanceDraws, Row.Stats.InstanceSections,
+				Row.Stats.InstanceFallbacks, Row.Stats.InstanceKiB);
+			if (bCommandLine && (Row.Stats.Instances < GalleryLayout::Count || Row.Stats.InstanceDraws <= 0))
+			{
+				Failure(TEXT("Requested instancing did not draw every button. Use Mesh on unsupported hardware."));
+				return;
+			}
+		}
 		if (bBatchRows && Row.BatchFlushes != PerCaseFrames)
 		{
 			Failure(FString::Printf(TEXT("Row batching expected %d flushes, received %d"), PerCaseFrames, Row.BatchFlushes));

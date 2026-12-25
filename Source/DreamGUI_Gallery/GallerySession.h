@@ -23,9 +23,14 @@ struct FGalleryTile
 	FColor Base = FColor::White;
 };
 
+enum class EGalleryRenderer : uint8
+{
+	Mesh, Instanced
+};
+
 enum class EGalleryAction : uint8
 {
-	Screen, World, Split, Wave, Spin, Still, Color, Pause, Compare, Tilt, RowWrites, Results
+	Screen, World, Split, Wave, Spin, Still, Color, Pause, Compare, Tilt, RowWrites, Results, Renderer
 };
 
 struct FGalleryPill
@@ -53,6 +58,9 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	FIntPoint Viewport = FIntPoint::ZeroValue;
 	TArray<FGalleryTile> Tiles;
 	TArray<FColor> Palette;
+	EGalleryRenderer Renderer = EGalleryRenderer::Mesh;
+	void CycleRenderer();
+	const TCHAR* RendererName() const;
 	EGallerySpace Space = EGallerySpace::Screen;
 	EGalleryMotion Motion = EGalleryMotion::Wave;
 	bool bReady = false;
@@ -106,6 +114,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	bool bCommandLine = false;
 	bool bTour = false;
 	bool bMovie = false;
+	EGalleryRenderer TourRenderer = EGalleryRenderer::Mesh;
 	int32 TourFrame = 0;
 	int32 MovieFrame = 0;
 	FString TourDirectory;

@@ -87,7 +87,11 @@ void FGalleryShowcase::Release()
 void FGalleryShowcase::Shutdown()
 {
 	Release();
-	if (S.Input.IsValid() && S.Input->FindPointerEventData(7367)) S.Input->RetirePointer(7367);
+	if (bTest && S.Input.IsValid())
+	{
+		for (const int32 Id : { 7367, 7368 })
+			if (S.Input->FindPointerEventData(Id)) S.Input->RetirePointer(Id);
+	}
 }
 
 void FGalleryShowcase::Go(EGalleryPage Destination)
@@ -147,11 +151,14 @@ void FGalleryShowcase::Mount(EGalleryPage Destination)
 	// Screen-space scenery must leave a real opening for the projected world panel.
 	if (Page == EGalleryPage::Signals)
 	{
-		Box(0, 0, 1920, 209, GalleryInk::Night);
-		Box(0, 978, 1920, 102, GalleryInk::Night);
-		Box(1290, 209, 630, 769, GalleryInk::Night);
+		Box(-960, -540, 3840, 749, GalleryInk::Night);
+		Box(-960, 978, 3840, 642, GalleryInk::Night);
+		Box(1290, 209, 1590, 769, GalleryInk::Night);
+		Box(-960, 209, 1012, 769, GalleryInk::Night);
 	}
-	else Box(0, 0, 1920, 1080, GalleryInk::Night);
+	// Extend the backdrop into the unused area of a 4:3 or ultrawide
+	// viewport while preserving the exact 1920x1080 input transform.
+	else Box(-960, -540, 3840, 2160, GalleryInk::Night);
 	Header();
 	switch (Page)
 	{
@@ -252,7 +259,7 @@ void FGalleryShowcase::Header()
 	else
 	{
 		Button(470, 32, 232, 57, L(TEXT("<    All exhibits    G"), TEXT("<    返回展厅    G")), [this]() { Go(EGalleryPage::Home); }, Chip, Mint, 21);
-		Button(1110, 32, 158, 57, L(TEXT("Reset    R"), TEXT("重置    R")), [this]() { ResetPage(); }, Chip, Muted, 21);
+		Button(1110, 32, 158, 57, L(TEXT("Reset    R"), TEXT("重置    R")), [this]() { ResetPage(); }, Chip, Paper, 21);
 		Button(1280, 32, 173, 57, L(TEXT("<    Previous"), TEXT("<    上一个")), [this]() { Go(EGalleryPage((int32(Page)+4)%6 + 1)); }, Chip, Paper, 21);
 		Button(1465, 32, 173, 57, L(TEXT("Next    >"), TEXT("下一个    >")), [this]() { Go(EGalleryPage(int32(Page)%6 + 1)); }, Chip, Paper, 21);
 	}

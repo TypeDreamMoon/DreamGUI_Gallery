@@ -32,7 +32,7 @@ void FGalleryShowcase::UpdateInspection(bool bFirst)
 	if (!bInspect || !InfoLeft || !InfoRight || !S.Input.IsValid()) return;
 	const double Now = FPlatformTime::Seconds();
 	++InspectFrames;
-	if (bFirst || Now - InspectStart >= .25)
+	if (bFirst || Now - InspectStart >= .25 || (bTest && InspectFrames == 32))
 	{
 		using namespace DreamUIRenderStats;
 		const auto Current = TakeSnapshot(false);
@@ -40,7 +40,8 @@ void FGalleryShowcase::UpdateInspection(bool bFirst)
 		const double Draws = double(Current.Counters[Slot] - InspectStats.Counters[Slot]) / InspectFrames;
 		const double Ms = (Now - InspectStart)*1000. / InspectFrames;
 		if (bFirst)
-			Write(InfoLeft, FString::Printf(TEXT("%d   /   DreamGUI"), InspectedNodes));
+			Write(InfoLeft, bChinese ? FString::Printf(TEXT("%d 个节点    /    正在采样"), InspectedNodes) :
+				FString::Printf(TEXT("%d nodes    /    Sampling"), InspectedNodes));
 		else
 			Write(InfoLeft, bChinese ?
 				FString::Printf(TEXT("%d 个节点       UI 批次  %.1f       帧间隔  %.2f ms"), InspectedNodes, Draws, Ms) :

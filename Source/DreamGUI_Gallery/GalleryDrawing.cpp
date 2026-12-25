@@ -78,7 +78,8 @@ UDreamRectBlock* FGalleryDrawing::Ring(double X, double Y, double Radius, float 
 
 UDreamRectBlock* FGalleryDrawing::Line(double X, double Y, double X2, double Y2, float Width, FColor Color, UDreamWidget* Parent)
 {
-	const double Length = FMath::Max(0.01, FVector2D(X2 - X, Y2 - Y).Size());
+	// Round caps extend past the endpoints so adjacent sampled segments meet.
+	const double Length = FMath::Max(0.01, FVector2D(X2 - X, Y2 - Y).Size()) + Width * .85;
 	auto* Face = Box((X + X2 - Length) * .5, (Y + Y2 - Width) * .5, Length, Width, Color, Width * .5f, Parent);
 	Face->GetWidget()->SetRenderTransformAngle(float(FMath::RadiansToDegrees(FMath::Atan2(Y2 - Y, X2 - X))));
 	return Face;

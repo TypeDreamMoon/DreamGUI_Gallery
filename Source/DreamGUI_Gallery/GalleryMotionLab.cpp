@@ -73,6 +73,12 @@ void FGalleryShowcase::MotionLab()
 	Events->GetOnPointerDragEvent().AddLambda(Seek);
 	Box(119, 705, 1097, 1, Edge);
 	Line(173, 779, 1176, 779, 2, Alpha(Iris, 75));
+	for (int32 I=0; I<2; ++I)
+	{
+		const double Tick = 174. + I * 801.;
+		Line(Tick, 748, Tick, 810, 2, Alpha(Iris, 155));
+		Text(Tick-60, 831, 120, 17, I ? TEXT("1.0") : TEXT("0.0"), Muted, true, HAlign::Center);
+	}
 	for (int32 I = 0; I < 23; ++I)
 	{
 		auto* GhostDot = Dot(0, 0, 3. + I * .36, Alpha(Iris, uint8(36 + 7 * I)))->GetWidget();

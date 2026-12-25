@@ -20,8 +20,8 @@ void FGalleryShowcase::SetSignalPose()
 	const double Angle = Signals.bTilt ? 5. : 0.;
 	// Use the actual perspective camera. The screen furniture leaves an opening
 	// onto this board and never handles a click intended for a world button.
-	S.Owner.SetActorTransform(FTransform(FRotator(Angle, Yaw, 0), FVector(960., -250. * Fit, -37. * Fit),
-		FVector(Fit * (Signals.bTilt ? .826 : .938))));
+	S.Owner.SetActorTransform(FTransform(FRotator(Angle, Yaw, 0), FVector(960., (Signals.bTilt ? -315. : -285.) * Fit, -43. * Fit),
+		FVector(Fit * (Signals.bTilt ? .79 : .938))));
 }
 
 void FGalleryShowcase::SignalMap()

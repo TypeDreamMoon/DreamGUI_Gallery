@@ -223,6 +223,7 @@ void FGalleryShowcase::TestTick()
 	if (At == 863) Check(bInspect && Page == EGalleryPage::Flight && InspectedNodes > 100, TEXT("inspection survives navigation"));
 	if (At == 868) S.Input->MovePointer(Pointer, Pixel(1480, 400));
 	if (At == 879) Check(InfoRight && InfoRight->GetText().ToString().Contains(TEXT("DreamSlider")), TEXT("inspect a native slider"));
+	if (At == 904) Check(InfoLeft && InfoLeft->GetText().ToString().Contains(TEXT("ms")), TEXT("inspector sampled frame times"));
 	Capture(906, TEXT("07-Inspector.png"));
 	Tap(912, 936, 57);
 	if (At == 925) Check(!bInspect && !InfoLeft && !InfoRight && !InspectedNodes, TEXT("release inspector"));

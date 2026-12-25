@@ -10,10 +10,11 @@
 
 | 参数 | 取值或效果 |
 | --- | --- |
-| `-GalleryExhibit=` | `home`、`buttons`、`flight`、`motion`、`signals`、`type`、`cargo`、`harbor`、`studio`，也可用 0 到 8 |
+| `-GalleryExhibit=` | `home`、`buttons`、`flight`、`motion`、`signals`、`type`、`cargo`、`harbor`、`lab`、`studio`，也可用 0 到 8。第 8 项包含两种呈现方式 |
 | `-GalleryLanguage=` | `zh` 或 `en`。未指定时按引擎语言选择 |
 | `-GalleryRun` / `-GalleryTour` | 自动对比或原有万按钮巡检，绕开展厅 |
-| `-GalleryXRPreview` / QuestWall | 空间墙，保持原有凝视与手柄交互 |
+| `-GalleryXRPreview` / 默认 QuestWall | 空间墙，保持原有凝视与手柄交互 |
+| `-GalleryLabXR` | 启用 OpenXR 的同一工程进入手柄射线车展 |
 
 ```powershell
 & .\DreamGUI_Gallery.exe -GalleryExhibit=motion -GalleryLanguage=zh
@@ -76,7 +77,41 @@
 
 ## 08 · 跑车定制展厅
 
-在首页按 8，或者从命令行用 `-GalleryExhibit=studio` 直接进入。车身和车门共用一个动态材质实例。点右边的八枚色板，或者在下方彩色带上拖动，标题处会显示自选颜色的 RGB 十六进制值。切换亮面和哑光，比较高光的位置与宽度。还可以单独切换轮毂、前后灯组和两扇车门。
+首页按 **8** 默认进入黑色摄影棚。点击前盖、车顶、车门的漆面或车尾，色轮会在命中位置逐片展开。指向扇区查看颜色，点选后观察新漆从该位置铺开。点圆心、点空处或按 Esc 可以取消。点轮胎切换轮毂配色。拖动时镜头绕车移动，滚轮或加减按钮调节距离。
+
+![命中前盖后，世界空间色轮在选取点展开](Exhibits/LabWheel.png)
+
+| 交互实验室 | 操作 |
+| --- | --- |
+| `-GalleryExhibit=lab` | 直接进入实验室，也可以用 `car` 或 `8` |
+| Tab 或切换到展台 | 在摄影棚与原有精调展台间切换，保留颜色、轮毂和漆面 |
+| E 或拆解 | 将前盖、两扇门、四个轮组和尾翼与车身分离。单击零件或编号查看参数，再按 E 合拢 |
+| T 或标注 | 切换地面角度、车轮直径、车门上扬范围等标记 |
+| O、L、M | 分别控制车门、车灯和漆面。车灯开关控制灯组和地面光斑 |
+| 空格、滚轮、方向键 | 自动环绕、改变距离、调整相机 |
+| P、H、D | 保存照片、隐藏界面、查看组件。净屏时再按 H 或轻点左上角恢复 |
+| G、R | 回首页或重置当前模式 |
+
+**试试扩散方向。** 先从红车的前盖选离子蓝，然后转到车尾，从尾灯下方的漆面选翡翠青。玻璃和未喷漆的饰件会阻挡射线。一次过渡约一秒，结束后可以再次选色。
+
+| 从前盖开始 | 从车尾开始 |
+| --- | --- |
+| ![蓝色先覆盖前盖](Exhibits/LabFrontWave.png) | ![青色先覆盖车尾](Exhibits/LabRearWave.png) |
+
+![拆展状态下的车轮说明和四组引线](Exhibits/LabExploded.png)
+
+[查看开门效果](Exhibits/LabDoors.png) · [Quest 构建和输入](../Tools/Mobile/README.md) · [DreamGUI 表面交互接口](https://github.com/TypeDreamMoon/DreamGUI/blob/453d12f7a89c112161063c2a715de289eab292b2/Docs/concepts/world-space.md#inspecting-an-object-in-the-level)
+
+### 怎样把菜单放在点选处
+
+1. [车身组件](../Source/DreamGUI_Gallery/GalleryStudioParts.cpp)按部件建立一次三角形索引。每次拾取都使用当前刚体变换。先找最近的面，再看材质标签。倒影没有拾取索引。变形网格需要重建快照。
+2. [色轮](../Source/DreamGUI_Gallery/GalleryInspectionRing.cpp)使用 `UDreamRingMenu` 的扇区命中和 `FDreamRingReveal` 的显示进度。把局部交点随部件变换回世界空间，将面向镜头的菜单沿视线稍微前移。收起过程中关闭该画布的输入。
+3. [车漆材质](../Tools/Studio/Body.ush)读取 UV1 和 UV2 里的装配坐标及命中点。只有车漆面混合新旧颜色，车窗、轮胎、刹车盘和座舱保留自己的材质。摄像机移动不会改变扩散中心。
+4. [标注](../Source/DreamGUI_Gallery/GalleryInspectionGuides.cpp)用 `FDreamWorldGuide` 和 `UDreamWorldBatch` 绘制弧线与刻度。地面标记、轮圈、铰链和拆展引线都有自己的空间位置。[控制器](../Source/DreamGUI_Gallery/GalleryInspectionXR.cpp)先处理世界控件命中，再决定是否点车身。
+
+### 精调展台
+
+用 `-GalleryExhibit=studio` 或 `-GalleryExhibit=showroom` 直达原有展台。车身和车门共用一个动态材质实例。点右边的八枚色板，或者在下方彩色带上拖动，标题处会显示自选颜色的 RGB 十六进制值。切换亮面和哑光，比较高光的位置与宽度。还可以单独切换轮毂、前后灯组和两扇车门。
 
 ![AURA GT 展台与倾斜的世界空间配色板](Exhibits/Studio.png)
 
@@ -132,18 +167,23 @@ $game = 'D:\Gallery\Windows\DreamGUI_Gallery.exe'
 ### 3D 场景验证
 
 ```powershell
+& .\Tools\CheckScenes.ps1 -Executable $game -Scene Lab -Language zh -Movie
 & .\Tools\CheckScenes.ps1 -Executable $game -Scene Studio -Language zh -Width 1920 -Height 1080
 & .\Tools\CheckScenes.ps1 -Executable $game -Scene Harbor -Language en -Width 1600 -Height 720
 & .\Tools\CheckScenes.ps1 -Executable $game -Scene Studio -Movie
 ```
 
-[巡检脚本](../Tools/CheckScenes.ps1)会检查运行日志、世界空间输入、渲染尺寸和场景中实际变化的颜色。结果在 `Saved/SceneChecks/`。追加 `-Movie` 会录制车展的 600 帧无声视频，编码依赖 FFmpeg，原始序列保存在运行程序的 `Saved/StudioTour/`。两项 3D 巡检和万按钮压力测试分开运行。QuestWall 包仍然直达原有 XR 万按钮墙。
+[巡检脚本](../Tools/CheckScenes.ps1)会检查运行日志、世界空间输入、渲染尺寸和实际变化的颜色。结果位于 `Saved/SceneChecks/`。Lab 额外检查两次换漆的局部起点，并从前后画面分别采样，验证中途只有部分车身变色、两次扩散先覆盖的位置相反。控制器测试给真实的射线组件提供桌面模拟姿态。要确认双眼显示、手柄追踪与触觉，需要在真机验证。
+
+Lab 和 Studio 都可以追加 `-Movie` 生成 20 秒无声视频，编码依赖 FFmpeg。原始序列保存在运行程序的 `Saved/LabTour/` 或 `Saved/StudioTour/`。这些巡检独立于万按钮压力测试。
 
 ## English quick start
 
 Clone with submodules and build the Gallery editor target using Unreal Engine 5.8. Open the project and press Play. You can also launch the packaged game with `-GalleryLanguage=en`. Select one of the eight exhibits with a pointer, keys 1–8, or arrows and Enter. Press G to go home, Page Up or Page Down to switch scenes, R to reset a lab and D to inspect the current UI. The benchmark keeps its own keyboard shortcuts.
 
-Press **8** on the home screen to configure the AURA GT. Click any paint chip, drag the hue strip or use keys 1–8. Press M for a satin finish, L for the lights and O for the doors. Drag the car to turn it, scroll to zoom or press Space to start the turntable. Press P to save a clean PNG in `Saved/GalleryPhotos/`. Press **7** on the home screen to visit Beacon Bay, toggle the light, stop the windmill and set the boat in motion. Press N to switch between day and night.
+Press **8** on the home screen for the AURA GT inspection room. Tap the bonnet or the rear bodywork to place a colour wheel. Choose a wedge and watch the new colour travel from the picked point. Tap the centre to cancel. Drag to orbit, tap a wheel to change rims and press E to separate the parts. Pick a label to inspect it. T toggles the guides. Press Tab to switch to the original showroom with its custom hue strip. Use M for the finish, L for the lamps and O for the doors. Press P to save an SDR PNG in `Saved/GalleryPhotos/`.
+
+Press **7** on the home screen to visit Beacon Bay, toggle the light, stop the windmill and set the boat in motion. Press N to switch between day and night.
 
 Try dragging the throttle, scrubbing the easing graph, clicking a tilted world beacon, editing and exporting a poster, or swapping two inventory slots. The selection and settings in each lab survive navigation during the same session. Run `-GalleryExhibit=buttons` to go directly to the original benchmark.
 

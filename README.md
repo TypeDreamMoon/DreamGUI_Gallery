@@ -4,7 +4,9 @@
 
 [八个展项与源码导览](Docs/Exhibits.md) · [English quick start](Docs/Exhibits.md#english-quick-start) · [性能数据](Docs/Performance.md) · [运行测试](#重复测试)
 
-![使用三维展牌换车漆](Docs/Exhibits/Studio.png)
+![直接点选车身，在命中处展开世界空间色轮](Docs/Exhibits/LabWheel.png)
+
+[前盖向后扩散](Docs/Exhibits/LabFrontWave.png) · [车尾向前扩散](Docs/Exhibits/LabRearWave.png) · [拆展与参数标注](Docs/Exhibits/LabExploded.png) · [精调展台](Docs/Exhibits/Studio.png)
 
 [亮面离子蓝](Docs/Exhibits/StudioBlue.png) · [同色哑光](Docs/Exhibits/StudioSatin.png) · [车门打开](Docs/Exhibits/StudioDoors.png) · [灯塔海湾](Docs/Exhibits/Harbor.png) · [展厅全景](Docs/Exhibits/Gallery.png)
 
@@ -13,7 +15,8 @@
 Windows 包请完整解压，保留 `Engine` 和 `DreamGUI_Gallery` 两个目录，在根目录运行 `DreamGUI_Gallery.exe`。源码运行方式见下节。
 
 - **首页**　点卡片、按数字 1 到 8，或用方向键选择后按 Enter。右上角可切换中英文、查看操作说明或随机体验。
-- **跑车展厅**　点右侧色板或拖动色带换漆。拖动车身旋转，滚轮缩放。M 换漆面，L 切车灯，O 开车门。按 P 保存无界面照片。用 `-GalleryExhibit=studio` 直达车展。
+- **交互实验室**　按 8 后点车身展开色轮，选色观察扩散，点中心取消。点车轮换轮毂，拖动环绕，按 E 拆解并点选零件，T 开关标注。用 `-GalleryExhibit=lab` 直达。
+- **精调展台**　按 Tab 切到配色面板，也能用 `-GalleryExhibit=studio` 直达。拖动色带自选颜色。两个模式均可用 M 换漆面，L 切车灯，O 开车门，P 保存照片。
 - **展项内**　按 G 返回首页，Page Up / Page Down 切换展项。新展项里可以用 R 重置当前页，用 D 查看组件。操作状态在本次运行中保留。编辑标题时快捷键让给输入框。
 - **基准测试**　打开第一项，点按钮看波纹，按 2 进入世界空间，T 倾斜画布，I 切换渲染路径，B 开始或取消对比。点击左上角标志或按 G 返回。命令行基准、旧交互巡检和头显启动仍直接进入原场景。
 
@@ -26,7 +29,7 @@ Windows 包请完整解压，保留 `Engine` 和 `DreamGUI_Gallery` 两个目录
 | 05 · 海报排版 | 输入标题，设置样式，把画板单独导出 PNG | [原生文本输入与视口区域截图](Source/DreamGUI_Gallery/GalleryTypeLab.cpp) |
 | 06 · 拖放背包 | 拖到装备栏、分两次点按交换、一键装备 | [指针拖放和槽位状态](Source/DreamGUI_Gallery/GalleryCargo.cpp) |
 | 07 · 灯塔海湾 | 环绕海岛、切换昼夜、让船启航 | [随物体移动的三张世界画布](Source/DreamGUI_Gallery/GalleryHarbor.cpp) |
-| 08 · 跑车定制展厅 | 换车漆和轮毂、开门、拍照 | [3D 展牌与颜色选择](Source/DreamGUI_Gallery/GalleryStudio.cpp) |
+| 08 · 跑车定制展厅 | 拾取表面、车漆扩散、零件拆展、精调和拍照 | [交互色轮](Source/DreamGUI_Gallery/GalleryInspectionRing.cpp) · [展台](Source/DreamGUI_Gallery/GalleryStudio.cpp) |
 
 [六阶段实测](Docs/Performance.md) · [Quest 3](Docs/Performance.md#quest-3-分区版实机结果) · [小米 14 Pro](Docs/Performance.md#小米-14-pro-实机) · [原始基线](Docs/Baseline.md) · [阶段报告](Tools/Stages/README.md) · [手机与 Quest](Tools/Mobile/README.md)
 
@@ -45,7 +48,7 @@ pwsh -NoProfile -File .\Tools\BuildGallery.ps1 -Engine 'D:\UE_5.8'
 
 ### 依赖和发布
 
-插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 [47c82aa46](https://github.com/TypeDreamMoon/DreamGUI/tree/47c82aa4660370fee64997b2816c0dbdca4906b7)。首次获取工程可执行 `git clone --recurse-submodules https://github.com/TypeDreamMoon/DreamGUI_Gallery.git`。新示例依赖新增的矩形实例化、动画时钟和射线计数接口，旧版插件缺少这些接口。
+插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 [453d12f7a](https://github.com/TypeDreamMoon/DreamGUI/tree/453d12f7a89c112161063c2a715de289eab292b2)。首次获取工程可执行 `git clone --recurse-submodules https://github.com/TypeDreamMoon/DreamGUI_Gallery.git`。该版本包含矩形实例化、动画时钟、刚体拾取、空间标注和径向菜单动画接口。
 
 ## 第一张地图
 

@@ -18,11 +18,23 @@ $paths = @{ Engine='D:\UE_5.8'; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT; JavaHom
 & .\Tools\Mobile\BuildQuestWall.ps1 @paths -Build
 ```
 
+### Quest 车展入口
+
+同一个工程也能直接进入交互实验室，使用相同的 Quest 测试包名。安装会更新已有的同签名 Gallery 测试应用。以下命令仅构建和验包。
+
+```powershell
+& .\Tools\Mobile\BuildQuestWall.ps1 @paths -Inspection -Build
+```
+
+`-Inspection` 让打包脚本临时写入 `StartInInspectionXR=True`。不传此参数仍然默认启动万按钮墙。在启用 OpenXR 的本地构建中，用 `-GalleryLabXR` 也能直接进入实验室。显式 `-GalleryXRWall` 仍进入万按钮墙。
+
+左右手均可瞄准车身并按下、松开扳机，随后点选扇区。右手摇杆控制展台旋转，A 键拆解或合拢，B 键取消色轮。头显模式让车辆转动，避免强制环绕相机。手柄测试姿态由桌面巡检提供，不能确认头显跟踪与立体显示。
+
 省略 `-Build` 只检查配置。构建前关闭当前工程。若默认 Gradle 缓存不可用，可在该 PowerShell 进程里将 `$env:GRADLE_USER_HOME` 指向可写的 Gradle 8.13 缓存目录。UE 的 Android 打包器从 `Saved/StagedBuilds` 读取 OBB，外部归档写到 `Artifacts/Mobile-*/`。验包脚本拒绝缺少内嵌内容的 APK。
 
 `BuildQuestWall.ps1 -Build` 会暂时启用 OpenXR 和手部跟踪插件，切换应用 ID、移动渲染、启动地图的 XR 模式。它先保存当前工程描述和两份 ini 的原始字节，再在退出时恢复并验证。若构建过程中配置被外部修改，脚本会保留新内容并报告备份位置。备份在 `.tmp/quest-settings-*/`。不要同时启动两个同工程的构建。
 
-普通启动或 `RunMobile -Profile QuestWall` 进入按钮墙。右手 A 启动或暂停波浪，B 重新居中，左右扳机和凝视都能点击。头显独立运行时默认静止。可为一轮指定 `-Motion Wave`。在同一个 APK 中，`RunMobile -Profile Quest` 通过 `-DreamXRSmoke` 切到三目标输入面板。两种模式各需一次独立启动。
+默认配置下普通启动或 `RunMobile -Profile QuestWall` 进入按钮墙。右手 A 启动或暂停波浪，B 重新居中，左右扳机和凝视都能点击。头显独立运行时默认静止。可为一轮指定 `-Motion Wave`。在同一个 APK 中，`RunMobile -Profile Quest` 通过 `-DreamXRSmoke` 切到三目标输入面板。两种模式各需一次独立启动。
 
 以下手工设置只在使用单独的 DreamGUITestHost 构建三目标面板时需要。
 

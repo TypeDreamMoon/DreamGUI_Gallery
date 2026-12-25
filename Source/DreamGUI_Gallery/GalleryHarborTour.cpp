@@ -60,7 +60,7 @@ void FGalleryShowcase::HarborTestTick()
 		FAssetCompilingManager::Get().FinishAllCompilation();
 #endif
 	}
-	if (At==46 || At==61 || At==101 || At==132 || At==226 || At==250)
+	if (At==46 || At==61 || At==101 || At==132 || At==226 || At==250 || At==378 || At==387)
 	{
 		TArray<UDreamWidget*> Visible;
 		if (Root) UDreamWidget::CollectChildrenWidgets(Root,Visible,true);
@@ -109,8 +109,26 @@ void FGalleryShowcase::HarborTestTick()
 	Tap(181,Pixel(1290,80));
 	if (At==263) Check(Bay.bNight && Bay.Dusk>.99,TEXT("change time of day"));
 	Shot(265,TEXT("Night.png"));
-	Tap(274,Pixel(173,82));
-	if (At==289)
+	if (At==269) Check(Bay.Course>.23 && Bay.Wind<.03,TEXT("boat moved, mill stopped"));
+	Tap(272,Pixel(1480,80));
+	if (At==284) Check(Bay.bPhoto && Harbor && !Harbor->Pins[0].Root.IsValid(),TEXT("clean harbor view"));
+	Shot(298,TEXT("Scenic.png"));
+	Tap(305,Pixel(107,63));
+	if (At==320) Check(!Bay.bPhoto && Harbor && Harbor->Pins[0].Root.IsValid(),TEXT("touch return from photo mode"));
+	Tap(322,Pixel(1613,78));
+	if (At==330) Check(!Bay.bNight && !Bay.bSailing && Bay.bWind,TEXT("harbor reset"));
+	// Look around the island using the same empty-space drag as a player.
+	if (At==338) S.Input->MovePointer(Id,Pixel(343,624));
+	if (At==339) S.Input->QueuePointerButton(Id,Pixel(343,624),true,EDreamUIMouseButtonType::Left,false);
+	if (At>=340 && At<=357) S.Input->MovePointer(Id,Pixel(343.+(At-339)*55.,624.+(At-339)*3.));
+	if (At==358) S.Input->QueuePointerButton(Id,Pixel(1333,678),false,EDreamUIMouseButtonType::Left,false);
+	if (At==367) Check(FMath::Abs(Bay.Bearing)>145. && Bay.Elevation>9.,TEXT("orbit behind the islands"));
+	Shot(392,TEXT("Reverse.png"));
+	Tap(397,Pixel(144,996));
+	Tap(408,Pixel(487,996));
+	if (At==440) Check(Bay.bOrbit && Bay.Range<1570.,TEXT("auto orbit and zoom"));
+	Tap(448,Pixel(150,80));
+	if (At==466)
 	{
 		Check(Page==EGalleryPage::Home && !Harbor && S.Camera->GetActorLocation().IsNearlyZero() &&
 			S.Camera->GetCameraComponent()->FieldOfView==90.f,TEXT("restore the Gallery camera"));

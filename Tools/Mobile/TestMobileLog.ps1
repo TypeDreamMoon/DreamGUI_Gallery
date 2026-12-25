@@ -63,6 +63,8 @@ if ($Profile -in 'Quest','QuestWall') {
             if (!$clicks[$source]) { $errorsFound.Add("Missing $source click.") }
         }
         $report.Clicks = $clicks
+        # A real input event remains observable even if the app is closed before the timer expires.
+        $report.AllInputSourcesObserved = [bool]($clicks.LEFT -and $clicks.RIGHT -and $clicks.GAZE)
     } else {
         $readyRenderer = $null
         if ($ready.Count -eq 1 -and $ready[0] -match '\brenderer=(\w+)') { $readyRenderer = $Matches[1] }
@@ -78,6 +80,7 @@ if ($Profile -in 'Quest','QuestWall') {
             [pscustomobject]@{ Source=$Matches[1]; Index=[int]$Matches[2]; Count=[int]$Matches[3] }
         })
         $report.ClickSources = $sources
+        $report.AllInputSourcesObserved = [bool]($sources.LEFT -and $sources.RIGHT -and $sources.GAZE)
     }
     $windows = @(foreach ($line in $Lines) {
         if ($Profile -eq 'QuestWall' -and $line -match 'GALLERY XR stereo=') {
@@ -193,8 +196,27 @@ if ($Profile -in 'Quest','QuestWall') {
             $results = @($session -match 'GALLERY RESULT ')
             if ($results.Count -ne $count) { $errorsFound.Add('Wrong number of results.') }
             if ($Renderer -eq 'Mesh' -and $report.Rect.Count) { $errorsFound.Add('Unexpected instancing counters in a Mesh run.') }
-            if ($Renderer -in 'Instanced','Gpu' -and @($session -match "GALLERY RECT path=$Renderer\b").Count -ne $count) {
-                $errorsFound.Add('Missing RECT counters for the requested renderer.')
+            if ($Renderer -eq 'Gpu') {
+                $bindings = @($session -match 'GALLERY CLOCK ')
+                if ($bindings.Count -ne $layouts.Count -or @($bindings -notmatch 'GALLERY CLOCK bound=10000 cpu=0\b').Count) {
+                    $errorsFound.Add('Missing 10,000 hardware bindings for a measured layout.')
+                }
+            }
+            if ($Renderer -in 'Instanced','Gpu') {
+                $sequence = @($session -match 'GALLERY (RESULT|RECT) ')
+                if ($sequence.Count -ne 2 * $count) {
+                    $errorsFound.Add('Missing result or RECT counters for the requested renderer.')
+                } else {
+                    for ($i = 0; $i -lt $count; ++$i) {
+                        $pattern = "GALLERY RECT path=$Renderer instances=(\d+(?:\.\d+)?) draws=(\d+(?:\.\d+)?) .+?animated=(\d+(?:\.\d+)?)\s*$"
+                        if ($sequence[2 * $i] -notmatch 'GALLERY RESULT ' -or $sequence[2 * $i + 1] -notmatch $pattern -or
+                            [double]$Matches[1] -lt 10000 -or [double]$Matches[2] -le 0 -or
+                            ($Renderer -eq 'Gpu' -and [double]$Matches[3] -lt 10000) -or
+                            ($Renderer -eq 'Instanced' -and [double]$Matches[3] -ne 0)) {
+                            $errorsFound.Add("Result $($i + 1) did not submit the requested rectangle workload.")
+                        }
+                    }
+                }
             }
             foreach ($layout in $layouts) {
                 if (@($session -match "GALLERY HITCHECK space=$layout hits=5/5\b").Count -ne 1 -or

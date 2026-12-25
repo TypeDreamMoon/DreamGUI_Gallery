@@ -89,6 +89,15 @@ if ($badRun.Passed -or $badRun.Ensures -ne 1 -or $badRun.WindowCount -ne 3 -or
     $badRun.XrErrors[1] -ne 'XR_ERROR_CALL_ORDER_INVALID') { throw 'Missing or incorrectly classified XR evidence.' }
 if (!(Add-GalleryLogEntry 'Fatal signal 11' $collected $true)) { throw 'Fatal signal did not stop collection.' }
 
+$panel = @($headers[0], $headers[1], 'XRSmoke ready worldPanel=1 controllers=2 gaze=1')
+$panel += @('XRSmoke stereo=1 hmdTracked=1 preview=0 aimL=1 aimR=1 gaze=1 frames=143 avgFrameMs=13.99') * 3
+$panel += @('XRSmoke click source=RIGHT tile=LEFT count=1', 'XRSmoke click source=GAZE tile=RIGHT count=1',
+    'XRSmoke click source=LEFT tile=LEFT count=2')
+$closed = & $parser -Profile Quest -Lines ($panel + 'CAPTURE FAIL application exited or restarted') -ReportOnly
+if (!$closed.AllInputSourcesObserved -or $closed.Passed -or
+    (& $parser -Profile Quest -Lines ($panel -notmatch 'source=LEFT') -ReportOnly).AllInputSourcesObserved) {
+    throw 'Observed input must be independent of full-session validation.'
+}
 $mobileLines = [Collections.Generic.List[string]]::new()
 $clockLine = 'GALLERY CLOCK bound=10000 cpu=0'
 $rectLine = 'GALLERY RECT path=Gpu instances=10000.0 draws=2.0 sections=1.0 fallbacks=0.0 uploadKiB=0.0 animated=10000.0'
@@ -106,4 +115,11 @@ $phoneData += 'GALLERY PASS cases=5'
 $phoneGpu = & $parser -Profile Gallery -Lines $phoneData -Space World -Renderer Gpu -ReportOnly
 $wrongPath = & $parser -Profile Gallery -Lines $phoneData -Space World -Renderer Instanced -ReportOnly
 if (!$phoneGpu.Passed -or $phoneGpu.Rect.Count -ne 5 -or $wrongPath.Passed) { throw 'Phone renderer evidence mismatch.' }
+foreach ($badCounter in 'animated=0', 'instances=9999.9', 'draws=0', 'bound=0') {
+    $field = $badCounter.Split('=')[0]
+    $changed = $phoneData -replace "$field=\S+", $badCounter
+    if ((& $parser -Profile Gallery -Lines $changed -Space World -Renderer Gpu -ReportOnly).Passed) {
+        throw "Incorrect GPU work was accepted ($badCounter)."
+    }
+}
 Write-Output 'PASS mobile plans, process snapshots, capture filters, legacy logs, XR events and renderer metrics.'

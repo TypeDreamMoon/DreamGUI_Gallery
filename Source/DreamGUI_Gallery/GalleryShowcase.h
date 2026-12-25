@@ -39,6 +39,7 @@ struct FGallerySignals
 	bool bLive = true;
 	int32 Pings = 0;
 	double Pulse = 0.;
+	double Time = 0.;
 	float Charge[5] = { .53f, .78f, .36f, .87f, .61f };
 };
 

@@ -99,9 +99,7 @@ namespace GalleryHarbor
 		Ring(226,4,57,55,Coral);
 		Railing(M,{0,0,230},52,20,16);
 		Ring(230,8,33,32,Ink);
-		M.Glow=2.3;
-		Ring(238,34,28,28,0xffcd63);
-		M.Glow=0.;
+		Ring(238,34,26,26,Glass);
 		for (int32 I=0; I<10; ++I)
 			M.Rod(Circle(I*UE_TWO_PI/10.,29,237),Circle(I*UE_TWO_PI/10.,29,273),1.9,Ink);
 		Ring(270,4,31,34,Ink);

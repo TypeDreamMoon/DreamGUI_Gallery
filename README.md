@@ -2,13 +2,13 @@
 
 面向 Unreal Engine 5.8 的可交互 UI 基准项目。第一张地图 **01 · 10,000 Buttons** 在相同分辨率、矩阵和动画轨迹下，对比屏幕 UI、共用世界画布和每按钮独立世界画布的开销。
 
-[查看 Win64 1080p 实测和测试条件](Docs/Baseline.md) · [运行对比](#重复测试) · [快捷键](#第一张地图)
+[六阶段实测](Docs/Performance.md) · [原始基线](Docs/Baseline.md) · [自动跑分](#重复测试) · [阶段报告](Tools/Stages/README.md) · [手机与 Quest](Tools/Mobile/README.md)
 
-![10,000 个真实 DreamGUI 按钮组成的波浪](Docs/Screen.png)
+![10,000 个可交互按钮在共享时钟下播放波浪](Docs/GPU-Screen.png)
 
 ## 快速体验
 
-有打包版时，在 Windows 上完整解压，运行根目录的 `DreamGUI_Gallery.exe`，保留同级的 `Engine` 和 `DreamGUI_Gallery` 文件夹。先点任意按钮看波纹，按 `2` 进入世界空间，按 `T` 切换透视，再按 `B` 比较两种空间。当前测试环境使用 Win64 Development 和 D3D12。
+有打包版时，在 Windows 上完整解压，运行根目录的 `DreamGUI_Gallery.exe`，保留同级的 `Engine` 和 `DreamGUI_Gallery` 文件夹。先点任意按钮看波纹，按 `2` 进入世界空间，按 `T` 切换透视，再按 `B` 比较两种空间。支持 SM5 的桌面交互模式默认使用 GPU 动画，按 `I` 或点击顶部的渲染模式按钮切换。命令行基准默认使用 Mesh，和历史脚本保持一致。
 
 ## 从源码运行
 
@@ -25,14 +25,7 @@ pwsh -NoProfile -File .\Tools\BuildGallery.ps1 -Engine 'D:\UE_5.8'
 
 ### 依赖和发布
 
-插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。本次基准固定在 `5e19484ea3cbdead686c41fd6c19d8054855681a`。发布 Gallery 前，应先确认该对象在插件远端可获取，或者更新子模块指针并重新跑基准。仅上传父仓不会上传子模块对象。
-
-如果该提交尚未公开，可以在一个**尚未初始化子模块的全新克隆**中，用公开分支上的父版本尝试构建。该方式会使子模块版本与记录值不同，结果必须标注实际插件版本。切勿覆盖已有的插件工作区。
-
-```powershell
-git clone https://github.com/TypeDreamMoon/DreamGUI.git Plugins/DreamGUI
-git -C Plugins/DreamGUI switch --detach 0a8ffba7c
-```
+插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 `b8a856cbf79420efcf884b88726a14bb68a53565`。公开 Gallery 前应先确认该提交可从插件远端获取。仅上传父仓不会上传子模块对象。新示例依赖新增的矩形实例化、动画时钟和射线计数接口，旧版插件缺少这些接口。
 
 ## 第一张地图
 
@@ -46,26 +39,39 @@ git -C Plugins/DreamGUI switch --detach 0a8ffba7c
 | 点击矩阵 | 独立按钮回调，触发以该按钮为圆心的扩散波 |
 | `T` | 倾斜世界画布，再按恢复正面。自动测试始终使用正面视角 |
 | `U` | 在逐次上传与按帧合并 RectBlock 数据纹理写入之间切换 |
+| `I` | 普通网格 Mesh → 硬件实例 Instanced → 共享动画时钟 GPU。切换时复用当前按钮树 |
 | `H` | 显示或隐藏右侧仪表和页眉 |
 | `B` | 启动对比或取消。默认比较 Screen 与 World，从 Split 启动时包含三种模式 |
 | `R` | 在对比完成后显示或收起结果表。点击表格也能关闭，切换场景或动画后可查磁盘上的报告 |
 
 每格都是一个运行时 `UDreamWidget`，有独立的 `UDreamRectBlock` 外观、`UUIButton` 按钮行为和悬停、按压、点击回调。按钮总数是 125 × 80。右侧控件使用独立的事件组件。三个布局都使用相同的矩阵坐标和颜色函数。
 
-**Split 的内存开销**　普通对比只用 Screen 和 World。Split 是极限测试，每个按钮独占一张画布。当前插件为每张画布预留裁剪纹理，10,000 张的 CPU 像素副本合计约 4.88 GiB，另有图形资源与引擎本身的占用。若机器内存紧张，保留默认的 `-Space Both` 即可。
+**独立画布**　Split 是极限测试。未裁剪的画布共享世界的空裁剪纹理。普通网格依旧为 10,000 张画布分别绘制，实例模式可以合并绘制状态兼容、顺序相邻的矩形。场景锚点和每个按钮的点击行为保持独立于合批决策。内存紧张的设备建议先用 `-Space Both`。
 
-![世界空间透视与仪表](Docs/World.png)
+![世界空间透视与仪表](Docs/GPU-World.png)
+
+## 选择渲染路径
+
+| 路径 | 每帧如何更新 | 建议用途 |
+| --- | --- | --- |
+| Mesh | CPU 更新各控件，按需修改已有网格区段 | 传统控件、特殊材质和移动端对照 |
+| Instanced | CPU 驱动按钮，提交可合并的矩形实例 | 需要跨画布合并的独立世界面板 |
+| Gpu | CPU 提交共享时钟、调色板和交互覆盖色，顶点着色器计算各按钮的旋转、缩放和颜色 | 共享动画公式的同类矩形 |
+
+硬件路径要求 SM5 或更高特性级别。显式请求实例化或 GPU 动画的自动基准会检查实际绘制数量，回退后不能当作硬件测量通过。普通交互时可回退到 CPU。GPU 模式下的几何顶点数按逻辑矩形计，每个按钮仍有完整输入行为。射线检测按相同时钟求出当前姿态。脚本 JSON 中的 `gpuAnimated` 为实际 GPU 动画绘制的每帧实例数。
 
 ## 重复测试
 
 关闭同一项目的其他游戏和编辑器进程，尽量避免同时编译或运行其他 GPU 负载。下例在打包版上进行两轮比较。将 `-Executable` 换成 `-Engine 'D:\UE_5.8'` 可以用编译好的编辑器二进制运行 `-game`。
 
 ```powershell
-pwsh -NoProfile -File .\Tools\RunBenchmark.ps1 -Executable 'D:\Gallery\Windows\DreamGUI_Gallery.exe' -Space All -Rows Both -Width 1920 -Height 1080 -Warmup 40 -Frames 120 -Rounds 2 -NoHUD
+pwsh -NoProfile -File .\Tools\RunBenchmark.ps1 -Executable 'D:\Gallery\Windows\DreamGUI_Gallery.exe' -Space All -Rows Batched -Renderer Gpu -Width 1920 -Height 1080 -Warmup 40 -Frames 120 -Rounds 2 -NoHUD
 ```
 
+- `-Renderer Mesh|Instanced|Gpu` 指定路径。对比时保持原脚本其他参数一致，三条路径分别运行。检查结果文件的 `renderer` 字段。
+- `-NoCanvasRayIndex` 仅在该次独立进程关闭画布内的空间索引。世界根画布索引仍保留。
 - `-Space Screen|World|Both|Split|All` 选择布局。`Both` 只比较两种单画布路径。
-- `-Rows Immediate|Batched|Both` 选择矩形上传路径，每条路径独立启动进程。交互模式默认开启合并。
+- `-Rows Immediate|Batched|Both` 选择矩形样式上传路径，每条路径独立启动进程。两条路径都已优化纯顶点调色。复现优化前的原始插件行为需要历史版本。
 - `-Shots` 在各项预热前截图。`-Trace` 写 Unreal Insights 跟踪，包含 `Gallery.<空间>.<动画>[.Input].R<轮数>` 区间。`-NoLayers` 仅禁用按钮自己的自动 Render Layer 晋升。
 - 同时使用 `-Shots -NoHUD -Rows Both` 时，脚本会按测试项核对两次截图的 SHA-256，写出 `captures.csv`。任一对应 PNG 不同就会报错，便于检查截图。原图目录记录在 `runs.json` 的 `original` 字段里。
 - 用 `-DryRun` 打印命令。只测屏幕空间、合并上传时可用 `-Space Screen -Rows Batched -Warmup 10 -Frames 30` 快速验证。
@@ -79,14 +85,14 @@ HTML 可切换负载、上传方式、画布以及 60 / 90 / 120 Hz 帧预算。
 ### 回放与交互检查
 
 ```powershell
-pwsh -NoProfile -File .\Tools\CheckGallery.ps1 -Executable 'D:\Gallery\Windows\DreamGUI_Gallery.exe' -Movie
+pwsh -NoProfile -File .\Tools\CheckGallery.ps1 -Executable 'D:\Gallery\Windows\DreamGUI_Gallery.exe' -Renderer Gpu -Movie
 ```
 
 这个脚本从屏幕空间出发，依次点按按钮、切换动画、暂停和恢复、倾斜世界画布、切换上传方式、运行短对比、关闭结果、切换 Split 并检查快捷键。它使用游戏的输入路径，不移动桌面鼠标。截图和运行日志放在项目 `Saved/Tours/<批次>/`。加 `-Movie` 需要 PATH 里有 FFmpeg，可额外录制 240 帧、8 秒的无声视频。原始 PNG 序列在游戏目录的 `Saved/GalleryTour` 中。
 
 以下截图演示游戏内的短对比表。窗口使用 30 个采样帧，HUD 开启。录制视频时，右侧读数固定为各段录制前 64 帧的样本，避免读回图像改变仪表数值。
 
-![短对比结果，显示各模式的平均帧率和 P95 帧耗时](Docs/Results.png)
+![短对比结果，显示各模式的平均帧率和 P95 帧耗时](Docs/GPU-Results.png)
 
 ## 看懂数字
 
@@ -104,12 +110,18 @@ FPS 等于帧数除以这些帧间隔的总和。P50、P95、P99 使用最近秩
 
 ### 合并上传的范围
 
-示例在所属世界的 DreamGUI 根画布更新前，找到默认矩形数据纹理所对应的行存储，调用 `PrepareForBatchUpdate`，在同一世界的 `OnWorldPostActorTick` 里 `Flush`。只有本示例开启的批次会由它结束。该操作影响当前世界中共用此存储的矩形，基准关卡刻意不放其他业务 UI。切回 Immediate 可直接测量插件原有行为。它不改变按钮总数、指针路径和每格动画，不保证所有布局都能提速。
+插件由 UI 管理器在所属世界的画布更新时合并矩形数据上传。示例只在对应世界设置开关，退出时恢复原值。纯顶点调色会跳过不必要的样式写入。动画和几何没有变化时，画布仍能继续绘制复用的实例流。`uploadKiB` 对应游戏线程提交的传统几何和数据行，`textureRegionKiB` 单列纹理实际更新跨度，`instanceKiB` 单列实例流分配。这些统计存在重叠，均不能直接代替硬件带宽。
+
+## VR 模式
+
+在打包的 Win64 示例中用 `-GalleryXRPreview -NoHMD` 检查墙面和桌面凝视，用 `-GalleryXRPreview -GalleryExit -GalleryMotion=Wave -GalleryRenderer=Gpu` 运行一次带截图的自动检查。采样标记为 `preview=1`。在 QuestWall 独立测试包里，墙面在跟踪建立后锚定在前方约 1.7 米，宽 2 米。默认静止。右手 A 切换动画和暂停，B 重新居中，左右扳机或凝视一秒触发点击。帧间隔和双眼跟踪信息按两秒窗口独立记录。用 `-DreamXRSmoke` 进入三个大按钮的输入测试，不创建万按钮矩阵。详见 [移动端说明](Tools/Mobile/README.md)。
+
+![桌面 XR 凝视预览，非头显截图](Docs/XR-Preview.png)
 
 ## 源码入口
 
 - `Source/DreamGUI_Gallery/GalleryButtonWall.cpp` 构建控件树、世界相机与布局，`GalleryLayout.h` 定义矩阵。
-- `GalleryAnimation.cpp` 定义外观与运动，`GalleryRows.cpp` 实现可选的按帧合并。
+- `GalleryAnimation.cpp` 定义 CPU 和 GPU 动画，`GalleryRows.cpp` 设置所属世界的行合并策略，`GalleryXR.cpp` 驱动空间墙面。
 - `GalleryComparison.cpp` 执行测试，`GalleryTiming.cpp` 统计并保存数据。
 - `GalleryOverlay.cpp` 绘制仪表、模式选择和结果表，`GalleryTour.cpp` 验证完整交互流程。
 - `Tools/CreateButtonMap.py` 用 UE 编辑器 Python 生成一次首张地图。地图已纳入版本控制，无需再次生成。脚本拒绝覆盖已有地图。

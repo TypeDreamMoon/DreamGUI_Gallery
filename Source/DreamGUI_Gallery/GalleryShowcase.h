@@ -114,6 +114,11 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 	void MotionLab();
 	void SignalMap();
 	void TypeLab();
+	void UpdatePrint(UDreamText* Headline, UDreamText* Status, UDreamText* Export);
+	int32 PrintWait = -1;
+	double PrintMessageUntil = 0.;
+	FString PrintFile;
+	bool bPrintSaved = false;
 	void CargoBay();
 	void SetSignalPose();
 	void CargoPick(int32 Slot);

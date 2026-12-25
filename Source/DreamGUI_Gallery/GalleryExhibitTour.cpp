@@ -158,6 +158,8 @@ void FGalleryShowcase::TestTick()
 	Tap(496, 1724, 777);
 	Drag(506, 1480, 500, 1655, 500);
 	if (At == 520) Check(Print.Palette == 2 && Print.Size > 140.f && Print.Headline == TEXT("LUMEN"), TEXT("typographic controls"));
+	Tap(524, 1695, 876);
+	if (At == 545) Check(bPrintSaved && !PrintFile.IsEmpty(), TEXT("export only the poster"));
 	Capture(550, TEXT("05-Type.png"));
 	Tap(555, 1547, 60);
 	if (At == 563) Check(Page == EGalleryPage::Cargo && !Field, TEXT("open inventory"));
@@ -197,7 +199,7 @@ void FGalleryShowcase::TestTick()
 		Check(Page == EGalleryPage::Home && !WorldDisplay.IsValid() && !S.Input->GetTextTarget(), TEXT("clean exit to home"));
 		if (S.bRequestExit) return;
 		S.Input->RetirePointer(Pointer);
-		UE_LOG(LogExhibitTour, Display, TEXT("EXHIBIT TOUR PASS assertions=%d shots=9 dir=%s"), Assertions, *Shots);
+		UE_LOG(LogExhibitTour, Display, TEXT("EXHIBIT TOUR PASS assertions=%d shots=10 dir=%s"), Assertions, *Shots);
 		S.bRequestExit = true;
 		S.ExitCountdown = 4;
 	}

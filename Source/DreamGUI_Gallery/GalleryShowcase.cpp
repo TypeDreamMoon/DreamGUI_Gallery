@@ -63,6 +63,8 @@ void FGalleryShowcase::Release()
 	for (auto& Fader : Faders) Fader = nullptr;
 	for (auto& Beacon : Beacons) Beacon = nullptr;
 	for (auto& Slot : Slots) Slot = nullptr;
+	PrintWait = -1;
+	PrintMessageUntil = 0.;
 	Ghost = nullptr;
 	Batch = nullptr;
 	Gauge = nullptr;

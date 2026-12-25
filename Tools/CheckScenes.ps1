@@ -1,0 +1,138 @@
+#Requires -Version 7.2
+# Drive the real DreamGUI input subsystem and inspect the rendered viewport.
+[CmdletBinding(DefaultParameterSetName='Package')]
+param(
+    [Parameter(ParameterSetName='Package', Mandatory)][string]$Executable,
+    [Parameter(ParameterSetName='Editor', Mandatory)][string]$Engine,
+    [ValidateSet('Studio','Harbor')][string]$Scene='Studio',
+    [ValidateSet('zh','en')][string]$Language='zh',
+    [ValidateRange(640,7680)][int]$Width=1920,
+    [ValidateRange(480,4320)][int]$Height=1080,
+    [switch]$Movie,
+    [switch]$DryRun
+)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$root = Split-Path -Parent $PSScriptRoot
+$launch = @()
+$Scene = if ($Scene -eq 'Studio') { 'Studio' } else { 'Harbor' }
+if ($PSCmdlet.ParameterSetName -eq 'Editor') {
+    $exe = Get-Item -LiteralPath (Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe')
+    $cwd = $root
+    $saved = Join-Path $root 'Saved'
+    $launch += @(('"{0}"' -f (Join-Path $root 'DreamGUI_Gallery.uproject')), '-game')
+} else {
+    $exe = Get-Item -LiteralPath $Executable
+    $cwd = $exe.DirectoryName
+    $saved = Join-Path $cwd 'DreamGUI_Gallery\Saved'
+    if ($exe.Name -ne 'DreamGUI_Gallery.exe' -or !(Test-Path -LiteralPath (Join-Path $cwd 'DreamGUI_Gallery\Content\Paks'))) {
+        throw 'Use the root executable of a packaged Windows Gallery.'
+    }
+}
+$batch = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8)
+$out = Join-Path $root "Saved\SceneChecks\$Scene-$batch"
+$log = Join-Path $out 'run.log'
+$launch += @("-Gallery$($Scene)Test",'-GalleryExit',"-GalleryLanguage=$Language",
+    '-NoHMD','-NoLiveCoding','-NoSound','-NoP4','-NoSplash','-unattended','-RenderOffScreen',
+    '-Windowed','-ForceRes',"-ResX=$Width","-ResY=$Height",'-NoVSync',('-abslog="{0}"' -f $log))
+if ($Movie) {
+    if ($Scene -ne 'Studio') { throw 'The vehicle reel requires -Scene Studio.' }
+    if ($Width % 2 -or $Height % 2) { throw 'The video dimensions must be even.' }
+    $ffmpeg = (Get-Command -Name ffmpeg -CommandType Application -ErrorAction Stop).Source
+    $launch += '-GalleryStudioMovie'
+}
+if ($DryRun) { Write-Output ('"{0}" {1}' -f $exe.FullName,($launch -join ' ')); return }
+
+[void][IO.Directory]::CreateDirectory($out)
+Write-Host "Checking $Scene in $out"
+$start = [datetime]::UtcNow
+$game = Start-Process -FilePath $exe.FullName -ArgumentList $launch -WorkingDirectory $cwd -WindowStyle Hidden -PassThru
+try {
+    if (!$game.WaitForExit(600000)) {
+        if (!$game.HasExited) { $game.Kill($true); $game.WaitForExit() }
+        throw "Scene tour timed out. See $log"
+    }
+    if ($game.ExitCode -ne 0) { throw "Scene tour exited with $($game.ExitCode). See $log" }
+} finally { $game.Dispose() }
+$lines = Get-Content -LiteralPath $log -Encoding utf8
+$begin = @($lines -match "$Scene TOUR BEGIN ")
+$pass = @($lines -match "$Scene TOUR PASS ")
+if (($lines -match 'GALLERY FAIL|Assertion failed:|Ensure condition failed:|Fatal error:|Unhandled Exception:|has no glyph|Failed to compile Material|Missing cached shader map for material .*will use default') -or
+    $begin.Count -ne 1 -or $begin[0] -notmatch "size=$($Width)x$Height lang=$Language " -or
+    $pass.Count -ne 1 -or $pass[0] -notmatch "$Scene TOUR PASS assertions=(\d+) dir=(.+)$") {
+    throw "Invalid scene tour, glyphs or shader fallback. See $log"
+}
+$steps = [int]$Matches[1]
+$source = [IO.Path]::GetFullPath($Matches[2].Trim())
+if ((Split-Path $source -Leaf) -notmatch '^\d{8}-\d{6}-[A-Fa-f0-9]{8}$' -or
+    (Split-Path $source -Parent) -ne [IO.Path]::GetFullPath((Join-Path $saved "$($Scene)Tour")) -or
+    $source -ne [IO.Path]::GetFullPath(($begin[0] -split ' dir=')[1].Trim())) {
+    throw 'Unexpected image directory.'
+}
+
+if ($Scene -eq 'Studio') {
+    $names = 'Home','Orange','Blue','Satin','Doors','Front','Side','Rear','Custom','Photo','Inspect'
+    if ($steps -lt 28 -or @($lines -match 'STUDIO PHOTO saved=1').Count -ne 1) { throw 'Missing showroom coverage.' }
+} else {
+    $names = 'Home','Day','Night','Scenic','Reverse'
+    if ($steps -lt 10 -or @($lines -match 'HARBOR PIN show=1 .* reg=1 draws=[1-9]').Count -ne 3) { throw 'Missing world-space tags.' }
+}
+Add-Type -AssemblyName System.Drawing
+$scale = [math]::Min($Width/1920.,$Height/1080.)
+# Compare colours at a common set of positions inside the actual scene. This catches
+# black frames, a stuck time-of-day switch and paint changes confined to a UI chip.
+$colors = @{}
+foreach ($name in $names) {
+    $file = Get-Item -LiteralPath (Join-Path $source "$name.png")
+    if ($file.LastWriteTimeUtc -lt $start -or $file.Length -lt 8192) { throw "Missing fresh $name render." }
+    $image = [System.Drawing.Bitmap]::new($file.FullName)
+    try {
+        if ($image.Width -ne $Width -or $image.Height -ne $Height) { throw "Incorrect $name resolution." }
+        $colors[$name] = @(for ($y=360; $y -lt 785; $y+=10) {
+            for ($x=229; $x -lt 1345; $x+=10) {
+                $image.GetPixel([int]($Width*.5+($x-960)*$scale), [int]($Height*.5+($y-540)*$scale))
+            }
+        })
+    } finally { $image.Dispose() }
+    Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $out $file.Name)
+}
+$changed = 0
+$surface = 0
+if ($Scene -eq 'Studio') {
+    for ($i=0; $i -lt $colors.Orange.Count; $i++) {
+        $a,$b,$c = $colors.Orange[$i],$colors.Blue[$i],$colors.Satin[$i]
+        if ($a.R-$a.B -gt 40 -and $b.B-$b.R -gt 40) { $changed++ }
+        if ([math]::Abs([int]$b.R-$c.R)+[math]::Abs([int]$b.G-$c.G)+[math]::Abs([int]$b.B-$c.B) -gt 17) { $surface++ }
+    }
+    if ($changed -lt 300 -or $surface -lt 110) { throw "Paint coverage $changed and clear coat $surface are below expected." }
+} else {
+    for ($i=0; $i -lt $colors.Day.Count; $i++) {
+        if ($colors.Day[$i].G-$colors.Night[$i].G -gt 25) { $changed++ }
+    }
+    if ($changed -lt 800) { throw "Could not verify day/night on the island ($changed changed samples)." }
+}
+
+if ($Movie) {
+    if (@($lines -match 'STUDIO REEL frames=600 rate=30').Count -ne 1) { throw 'Invalid vehicle orbit length.' }
+    $frames = @(Get-ChildItem -LiteralPath $source -File -Filter 'Car-*.png')
+    if ($frames.Count -ne 600 -or @($frames | Where-Object { $_.Length -lt 8192 -or $_.LastWriteTimeUtc -lt $start }).Count) {
+        throw 'A recorded frame is missing, empty or not from this run.'
+    }
+    $video = Join-Path $out 'Studio.mp4'
+    & $ffmpeg -v error -n -framerate 30 -start_number 0 -i (Join-Path $source 'Car-%04d.png') -frames:v 600 -an -vcodec libx264 -pix_fmt yuv420p -threads 6 -crf 15 -preset medium -movflags +faststart $video
+    $code = $LASTEXITCODE
+    if ($code -ne 0 -or !(Test-Path -LiteralPath $video)) { throw "Failed to encode studio reel ($code)." }
+}
+[ordered]@{
+    scene = $Scene
+    checks = $steps
+    language = $Language
+    width = $Width
+    height = $Height
+    images = $names
+    changedSamples = $changed
+    clearCoatSamples = $surface
+    samples = $colors[$names[1]].Count
+    frames = if ($Movie) { 600 } else { 0 }
+} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $out 'checks.json') -Encoding utf8
+Write-Host "Verified $steps assertions, $($names.Count) images, $changed changed samples and $surface clear coat samples in $out"

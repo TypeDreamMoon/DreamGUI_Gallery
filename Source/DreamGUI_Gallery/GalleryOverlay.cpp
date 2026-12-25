@@ -210,7 +210,8 @@ void FGallerySession::UpdateOverlay(bool bForce)
 		SetLabel(TEXT("P95"), FString::Printf(TEXT("%.2f ms"), LastLive.P95));
 		SetLabel(TEXT("Cpu"), FString::Printf(TEXT("%.2f / %.2f ms"), LastLive.Game, LastLive.Render));
 		SetLabel(TEXT("Gpu"), LastLive.GpuSamples ? FString::Printf(TEXT("%.2f ms"), LastLive.Gpu) : FString(TEXT("N/A")));
-		SetLabel(TEXT("Animate"), FString::Printf(TEXT("%.2f ms"), LastLive.Animation));
+		SetLabel(TEXT("Animate"), LastLive.Animation > 0. && LastLive.Animation < .01
+			? FString(TEXT("< 0.01 ms")) : FString::Printf(TEXT("%.2f ms"), LastLive.Animation));
 		SetLabel(TEXT("Batches"), FString::Printf(TEXT("%.0f"), LastLive.Batches));
 	}
 	double Max = 16.67;
@@ -289,9 +290,10 @@ void FGallerySession::UpdateOverlay(bool bForce)
 		if (Renderer == EGalleryRenderer::Mesh || LastLive.Fps <= 0)
 			SetLabel(TEXT("Info"), FString::Printf(TEXT("Build %.1f ms    /    %d frames per case"), LastBuildMs, PerCaseFrames));
 		else
-			SetLabel(TEXT("Info"), FString::Printf(TEXT("%.0f %s    /    %.0f draws"),
+			SetLabel(TEXT("Info"), FString::Printf(TEXT("%.0f %s    /    %.0f %s"),
 				Renderer == EGalleryRenderer::Gpu ? LastLive.GpuAnimated : LastLive.Instances,
-				Renderer == EGalleryRenderer::Gpu ? TEXT("GPU animated") : TEXT("instances"), LastLive.InstanceDraws));
+				Renderer == EGalleryRenderer::Gpu ? TEXT("GPU animated") : TEXT("instances"), LastLive.InstanceDraws,
+				FMath::RoundToInt(LastLive.InstanceDraws) == 1 ? TEXT("draw") : TEXT("draws")));
 	}
 	const double Width = FMath::Clamp(376.*Ratio, 0., 376.);
 	Progress->SetShown(Width > 0);

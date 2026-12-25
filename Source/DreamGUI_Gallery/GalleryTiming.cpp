@@ -140,7 +140,8 @@ bool GalleryTiming::Write(const FString& Directory, const TArray<FGalleryResult>
 	Json->SetNumberField(TEXT("sampleFrames"), FrameCount);
 	for (const TCHAR* CVar : {TEXT("r.VSync"), TEXT("t.MaxFPS"), TEXT("r.ScreenPercentage"), TEXT("r.DreamUI.WorldRayIndex"), TEXT("r.DreamUI.RenderLayers"),
 		TEXT("r.DreamUI.RectTintOnly"), TEXT("r.DreamUI.CompactCanvasTextures"), TEXT("r.DreamUI.DeferRefreshCombine"),
-		TEXT("r.DreamUI.CanvasRayIndexMinVisuals")})
+		TEXT("r.DreamUI.RefreshWorldRootMoves"), TEXT("r.DreamUI.RecycleGeometrySnapshots"),
+		TEXT("r.DreamUI.ParallelGeometryRefreshMin"), TEXT("r.DreamUI.CanvasRayIndexMinVisuals")})
 	{
 		if (const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(CVar))
 			Json->SetNumberField(CVar, Var->GetFloat());

@@ -12,7 +12,8 @@ enum class EGalleryPage : uint8
 	Motion UMETA(DisplayName = "03 - Motion lab"),
 	Signals UMETA(DisplayName = "04 - Signal atlas"),
 	Type UMETA(DisplayName = "05 - Type studio"),
-	Cargo UMETA(DisplayName = "06 - Cargo bay")
+	Cargo UMETA(DisplayName = "06 - Cargo bay"),
+	Harbor UMETA(DisplayName = "07 - Beacon Bay (3D)")
 };
 
 UENUM(BlueprintType)

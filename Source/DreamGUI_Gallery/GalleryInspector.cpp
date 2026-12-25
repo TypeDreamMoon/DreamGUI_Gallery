@@ -19,6 +19,7 @@ void FGalleryShowcase::BeginInspection()
 		UDreamWidget::CollectChildrenWidgets(WorldDisplay.Get(), WorldNodes, true);
 		Widgets.Append(WorldNodes);
 	}
+	if (Harbor) Harbor->Collect(Widgets);
 	InspectedNodes = Widgets.Num();
 	InspectStart = FPlatformTime::Seconds();
 	InspectFrames = 0;

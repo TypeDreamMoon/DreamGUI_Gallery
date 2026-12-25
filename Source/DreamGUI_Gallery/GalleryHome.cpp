@@ -133,17 +133,66 @@ void FGalleryShowcase::Cover(int32 Index, UDreamWidget* Art)
 	}
 }
 
+void FGalleryShowcase::HarborSpotlight()
+{
+	using namespace GalleryInk;
+	const auto Kind=EGalleryPage::Harbor;
+	const auto Theme=Accent(Kind);
+	auto* Banner=Box(72,131,1776,137,Surface,22);
+	Border(Banner,Edge,1.6f);
+	auto* E=Hit(Banner,[this,Kind]() { Go(Kind); }, false);
+	const TWeakPtr<FGalleryShowcase> Weak=AsShared();
+	const uint32 Token=Epoch;
+	E->GetOnPointerEnterEvent().AddLambda([Weak,Token](UDreamPointerEventData*)
+	{
+		if (auto Show=Weak.Pin(); Show && Show->Epoch==Token) { Show->HoverCard=6; Show->KeyCard=-1; }
+	});
+	E->GetOnPointerExitEvent().AddLambda([Weak,Token](UDreamPointerEventData*)
+	{
+		if (auto Show=Weak.Pin(); Show && Show->Epoch==Token && Show->HoverCard==6) Show->HoverCard=-1;
+	});
+	auto* Art=Box(84,142,412,115,Well,13);
+	Ramp(Art,FColor(44,108,173),FColor(253,163,99),148);
+	Dot(404,186,33,Sand);
+	Box(85,215,410,39,FColor(31,125,151),11);
+	Box(85,212,410,12,FColor(31,125,151));
+	for (int32 I=0; I<21; ++I) Box(97+I*18,222+(I*17)%26,10+(I*7)%12,2,Alpha(Paper,94),1);
+	Box(184,205,139,29,FColor(33,55,83),14);
+	Box(197,199,119,15,FColor(85,151,91),8);
+	Box(229,165,24,39,Paper);
+	Box(229,177,24,12,FColor(241,77,52));
+	Box(223,163,36,6,Night,2);
+	Box(231,151,20,12,Sand);
+	Box(226,146,30,6,Peach,3);
+	auto* Shine=Box(251,155,100,3,Alpha(Sand,178),1);
+	Box(101,153,61,36,Alpha(Night,210),9);
+	Text(101,171,61,21,TEXT("07"),Theme,true,HAlign::Center);
+	Text(531,180,373,33,Title(Kind),Paper,true);
+	Text(532,224,896,22,Subtitle(Kind),Muted);
+	Box(1553,167,260,66,Theme,14);
+	Text(1553,200,260,24,L(TEXT("Enter 3D scene   >"),TEXT("进入 3D 场景   >")),Night,true,HAlign::Center);
+	Animate.Add([this, Banner, Shine, Theme](double)
+	{
+		const bool bHot=(KeyCard>=0 ? KeyCard : HoverCard)==6;
+		Banner->SetBorderColor(bHot ? Theme : Edge);
+		Banner->SetBodyColor(bHot ? Mix(Surface,Theme,.1) : Surface);
+		Shine->GetWidget()->SetSizeDelta({18.+99.*FMath::Abs(FMath::Sin(Age*.89)),3});
+		Place(Shine->GetWidget(),251,155);
+	});
+}
+
 void FGalleryShowcase::Home()
 {
 	using namespace GalleryInk;
 	const TWeakPtr<FGalleryShowcase> Weak = AsShared();
 	const uint32 Token = Epoch;
+	HarborSpotlight();
 	for (int32 I = 0; I < 6; ++I)
 	{
 		const auto Kind = EGalleryPage(I+1);
 		const FColor Theme = Accent(Kind);
-		const double X = 72 + 600 * (I%3), Y = 216 + 383 * (I/3);
-		auto* Card = Box(X, Y, 576, 359, Surface, 24);
+		const double X = 72 + 600 * (I%3), Y = 289 + 348 * (I/3);
+		auto* Card = Box(X, Y, 576, 325, Surface, 24);
 		Border(Card, Edge, 1.5f);
 		auto* Event = Hit(Card, [this, Kind]() { Go(Kind); }, false);
 		Event->GetOnPointerEnterEvent().AddLambda([Weak, Token, I](UDreamPointerEventData*)
@@ -163,12 +212,12 @@ void FGalleryShowcase::Home()
 		Cover(I+1, Art);
 		Box(27, 27, 56, 39, Alpha(Night, 223), 9, Panel);
 		Text(27, 46, 56, 21, FString::Printf(TEXT("%02d"), I+1), Theme, true, HAlign::Center, Panel);
-		Text(28, 268, 446, 34, Title(Kind), Paper, true, HAlign::Left, Panel);
-		Text(28, 316, 514, 21, Subtitle(Kind), Muted, false, HAlign::Left, Panel);
-		auto* Arrow = Dot(522, 269, 22, Alpha(Theme, 25), Panel);
-		Line(514, 277, 529, 262, 3., Theme, Panel);
-		Line(517, 262, 529, 262, 3., Theme, Panel);
-		Line(529, 262, 529, 274, 3., Theme, Panel);
+		Text(28, 254, 446, 32, Title(Kind), Paper, true, HAlign::Left, Panel);
+		Text(28, 298, 514, 21, Subtitle(Kind), Muted, false, HAlign::Left, Panel);
+		auto* Arrow = Dot(522, 256, 22, Alpha(Theme, 25), Panel);
+		Line(514, 264, 529, 249, 3., Theme, Panel);
+		Line(517, 249, 529, 249, 3., Theme, Panel);
+		Line(529, 249, 529, 261, 3., Theme, Panel);
 		Animate.Add([this, I, Theme, Card, Arrow](double)
 		{
 			const bool bOver = (KeyCard >= 0 ? KeyCard : HoverCard) == I;

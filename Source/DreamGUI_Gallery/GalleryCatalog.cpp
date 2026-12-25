@@ -10,6 +10,7 @@ FColor FGalleryShowcase::Accent(EGalleryPage Destination)
 	case EGalleryPage::Signals: return Sky;
 	case EGalleryPage::Type: return Sand;
 	case EGalleryPage::Cargo: return Pink;
+	case EGalleryPage::Harbor: return Sand;
 	default: return Mint;
 	}
 }
@@ -24,6 +25,7 @@ FString FGalleryShowcase::Title(EGalleryPage Destination) const
 	case EGalleryPage::Signals: return L(TEXT("Signal atlas"), TEXT("世界信标"));
 	case EGalleryPage::Type: return L(TEXT("Type studio"), TEXT("海报排版"));
 	case EGalleryPage::Cargo: return L(TEXT("Cargo bay"), TEXT("拖放背包"));
+	case EGalleryPage::Harbor: return L(TEXT("Beacon Bay"), TEXT("灯塔海湾"));
 	default: return L(TEXT("Interactive exhibits"), TEXT("交互展厅"));
 	}
 }
@@ -38,6 +40,7 @@ FString FGalleryShowcase::Subtitle(EGalleryPage Destination) const
 	case EGalleryPage::Signals: return L(TEXT("Pick a beacon on a moving world panel"), TEXT("在倾斜的世界面板上点亮信标"));
 	case EGalleryPage::Type: return L(TEXT("Typeset a poster with live text"), TEXT("输入标题，调整字号、字重与配色"));
 	case EGalleryPage::Cargo: return L(TEXT("Drag, swap and equip a loadout"), TEXT("拖放物品、交换位置、搭配装备"));
+	case EGalleryPage::Harbor: return L(TEXT("Orbit the island and control its world-space markers"), TEXT("环绕海岛，在三维场景中操作世界空间标签"));
 	default: return L(TEXT("Explore the building blocks of DreamGUI."), TEXT("挑一个场景，直接动手试试。"));
 	}
 }

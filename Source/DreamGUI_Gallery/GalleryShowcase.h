@@ -2,6 +2,7 @@
 
 #include "GalleryDrawing.h"
 #include "GalleryTypes.h"
+#include "GalleryHarborScene.h"
 #include "DreamUIRender/DreamUIRenderStats.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -96,6 +97,13 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 	FGallerySignals Signals;
 	FGalleryPrint Print;
 	FGalleryCargo Cargo;
+	FGalleryHarborState Bay;
+	TSharedPtr<FGalleryHarborScene> Harbor;
+	void HarborBay();
+	void HarborInput(double Delta);
+	void HarborSpotlight();
+	void HarborTestTick();
+	bool bHarborTest = false;
 	UDreamSlider* Faders[2] = {};
 	UDreamToggle* Switch = nullptr;
 	UDreamTextInput* Field = nullptr;

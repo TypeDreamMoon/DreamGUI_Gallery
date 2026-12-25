@@ -52,13 +52,21 @@ namespace GalleryStudio
 			// Each DRL follows the bonnet surface back around the front wheel.
 			auto Lamp=[=](double U,double V,double Raise)
 			{
-				const double X=-226.+32.*U*U+V*(13.-8.6*U);
+				const double X=-228.4+19.*U*U+V*(12.-6.*U);
 				const double T=.39+U*.571+(.044-.047*U)*V;
-				return Deck(X,T*Side)+FVector(-.54,0,Raise);
+				return Deck(X,T*Side)+FVector(-.75,0,Raise*1.2);
 			};
 			Use(Glass);
+			Skin(42,5,Window,[=](double U,double V)
+			{
+				return Fascia(true,Side*(.39+U*.57),1.0-V*(.065+.095*U))+FVector(-1.12,0,.57);
+			});
 			Skin(44,10,Window,[=](double U,double V){return Lamp(U,V,.79);});
 			Use(Headlamp);
+			Skin(42,2,White,[=](double U,double V)
+			{
+				return Fascia(true,Side*(.43+.485*U),.998-.054*V)+FVector(-1.45,0,.68);
+			});
 			Skin(42,3,White,[=](double U,double V){return Lamp(.012+.96*U,.077+.132*V,1.28);});
 			Skin(34,2,White,[=](double U,double V){return Lamp(.12+.794*U,.42+.088*V,1.46);});
 			for (int32 I=0; I<3; ++I)

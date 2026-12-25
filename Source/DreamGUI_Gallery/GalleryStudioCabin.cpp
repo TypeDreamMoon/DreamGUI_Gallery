@@ -52,13 +52,13 @@ namespace GalleryStudio
 		// A deep triangular intake grows from the rocker behind each door.
 		Skin(22,8,Carbon,[=](double U,double V)
 		{
-			const double X=22.+55.*U;
-			return Flank(X,Side,.79-U*(.56*V+.075))+FVector(0,Side*.74,.1);
+			const double X=11.+65.4*U;
+			return Flank(X,Side,.79-U*(.433*V+.10)-.09*FMath::Sin(U*UE_PI))+FVector(0,Side*.74,.1);
 		});
 		Use(Coat);
 		Skin(22,2,White,[=](double U,double V)
 		{
-			return Flank(22.+55.*U,Side,.79-.635*U-.039*V)+FVector(0,Side*1.1,.18);
+			return Flank(11.+65.4*U,Side,.79-.533*U-.09*FMath::Sin(U*UE_PI)-.039*V)+FVector(0,Side*1.1,.18);
 		});
 		Use(Trim);
 		const FVector Handle=Flank(45.,Side,.116);

@@ -117,7 +117,7 @@ namespace GalleryStudio
 					const double X=X0+40.75*(2.*U-1.);
 					return Flank(X,Side,1.-.027*V)+FVector(0,Side*.42,.1);
 				});
-				Rod({X0,Side*57,HubZ},{X0,Side*65,HubZ},38.,Carbon,48);
+				Rod({X0,Side*68,HubZ},{X0,Side*72,HubZ},36.5,Carbon,48);
 			}
 			Use(Trim);
 			Box({-1,Side*83,11.6},{201.,13.,7.6},Carbon);
@@ -146,7 +146,7 @@ namespace GalleryStudio
 		Use(Trim,.50);
 		Box({0,0,15},{442.,132.,12.},Carbon);
 		Box({0,0,23},{185.,153.,15.},Charcoal);
-		for (double X : {-Axle,Axle}) Box({X,0,39},{97.,125.,47.},Carbon);
+		for (double X : {-Axle,Axle}) Box({X,0,30},{95.,129.,39.},Carbon);
 		Front();
 		Tail();
 		Cabin();

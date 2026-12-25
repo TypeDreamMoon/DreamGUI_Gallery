@@ -38,8 +38,8 @@ struct FGalleryStudioState
 	bool bSpin = false;
 	bool bPhoto = false;
 	double Open = 0.;
-	double Angle = 53.;
-	double TargetAngle = 53.;
+	double Angle = 41.;
+	double TargetAngle = 41.;
 	double Elevation = 8.2;
 	double Range = 884.;
 	double TargetRange = 884.;

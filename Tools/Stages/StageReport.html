@@ -82,6 +82,9 @@ const motions={Still:'静止',Color:'变色',Wave:'波浪',Spin:'旋转',Input:'
 const metrics={fps:'FPS',meanMs:'均值 ms',p95Ms:'P95 ms',p99Ms:'P99 ms'};
 const layouts=Object.fromEntries(Object.entries(labels).filter(([k])=>runs.some(r=>r.rows[k+'/Wave'])));
 const state={layout:layouts.WorldSpace?'WorldSpace':Object.keys(layouts)[0],motion:'Wave',hz:'60',metric:'fps',tab:'cpu',base:0,relative:'base'};
+// Compare with the original Gallery default when both baselines are present.
+const defaultReference=runs.findIndex(r=>r.stage===0&&r.batching);
+if(defaultReference>=0)state.base=defaultReference;
 const tabs={
  cpu:['线程与提交','GT、RT 和 GPU 可以并行，耗时不能相加。GPU 均值只使用正数样本。单位为 ms。',{gameMs:'GT',renderMs:'RT',gpuMs:'GPU',gpuSamples:'GPU 样本',animationMs:'动画',managerMs:'管理',submitMs:'提交',recordMs:'记录'}],
  ui:['绘制与写入','顶点按逻辑几何统计。GT 载荷包含几何与纹理逻辑写入，纹理区域统计实际更新跨度。实例缓冲在「实例」中单列。',{canvases:'画布',batches:'UI 批次',vertices:'顶点',uploadKiB:'GT 载荷 KiB',dataTextureUpdates:'行写入',rowBatchFlushes:'合并轮次',textureRegions:'纹理区域',textureCommands:'纹理命令',textureRegionKiB:'区域 KiB'}],
@@ -199,7 +202,7 @@ function render(){
    ...['meanMs','p50Ms','p95Ms','p99Ms','worstMs'].map(k=>num(d[k])),budget(d),
    delta(r,base,d,sameRound(base,d)),delta(r,prior(r),d,sameRound(prior(r),d)),num(d.buildMs),num(d.processMiB),num(d.peakProcessMiB)])));
 }
-$('count').textContent=new Set(runs.map(r=>r.stage)).size+' 阶段　/　'+runs.length+' 组　/　'+num(runs.reduce((sum,r)=>sum+r.frames,0),0)+' 帧';
+$('count').textContent='基线 + '+new Set(runs.filter(r=>r.stage>0).map(r=>r.stage)).size+' 阶段　/　'+runs.length+' 组　/　'+num(runs.reduce((sum,r)=>sum+r.frames,0),0)+' 帧';
 $('sources').innerHTML=runs.map((r,i)=>{
  const m=r.meta;
  if(r.stage===0)$('base').add(new Option(r.name,i));
@@ -211,6 +214,7 @@ $('sources').innerHTML=runs.map((r,i)=>{
   '<p>'+esc(Object.entries(r.options).map(([k,v])=>k+' = '+v).join(' · '))+'</p>'+
   (r.note?'<p class="accent">'+esc(r.note)+'</p>':'')+'</article>';
 }).join('');
+$('base').value=String(state.base);
 $('base').onchange=ev=>{state.base=Number(ev.target.value);render()};
 render();
 </script>

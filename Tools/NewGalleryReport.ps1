@@ -27,6 +27,8 @@ foreach ($run in $runs) {
         resolution="$($report.width) × $($report.height)"; configuration=$report.configuration
         binary=$(if($report.editorBinary){'Editor -game'}else{'Win64'}); layers=$report.autoLayers
         hud=$report.hud; warmup=$report.warmupFrames; frames=$report.sampleFrames; rounds=$rounds
+        renderer=$(if ($report.PSObject.Properties['renderer']) { $report.renderer } else { 'Mesh' })
+        rayThreshold=$(if ($report.PSObject.Properties['r.DreamUI.CanvasRayIndexMinVisuals']) { $report.'r.DreamUI.CanvasRayIndexMinVisuals' } else { $null })
         trace=$trace; shots=$run.shots; recorded=(Split-Path -Leaf $folder).Substring(0,[Math]::Min(15,(Split-Path -Leaf $folder).Length))
     }
     if (!$metadata) { $metadata=$spec }
@@ -57,7 +59,7 @@ foreach ($run in $runs) {
                 }
                 $within["$hz"] = $onTime
             }
-            $rows.Add([ordered]@{
+            $entry = [ordered]@{
                 path=$run.folder; space=$layout; canvases=$selected[0].canvases; motion=$motion; samples=$samples.Count
                 ms=$avg; fps=1000.0/$avg; p50=$times[[int][Math]::Ceiling(.5*$times.Count)-1]
                 p95=$times[[int][Math]::Ceiling(.95*$times.Count)-1]; p99=$times[[int][Math]::Ceiling(.99*$times.Count)-1]
@@ -81,7 +83,13 @@ foreach ($run in $runs) {
                 upload=($selected.uploadKiB | Measure-Object -Average).Average
                 manager=($selected.managerMs | Measure-Object -Average).Average
                 submit=($selected.submitMs | Measure-Object -Average).Average
-            })
+            }
+            foreach ($field in 'rayTested','rayGatherMs','instances','instanceDraws','instanceKiB','gpuAnimated','textureRegionKiB','rebuilds') {
+                if ($selected[0].PSObject.Properties[$field]) {
+                    $entry[$field] = ($selected | Measure-Object -Property $field -Average).Average
+                }
+            }
+            $rows.Add($entry)
         }
     }
 }

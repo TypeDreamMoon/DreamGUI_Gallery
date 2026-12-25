@@ -32,6 +32,11 @@
 <p class="subtle">构建时间只计按钮树的创建和注册。相邻测试共用同一套画布时，沿用最近一次构建时间。进程内存分轮显示各项结束时的工作集和进程启动以来的峰值，包含引擎。纹理行更新来自 DreamGUI 的计数器，合并后可在一次刷新中提交多行。</p>
 </details>
 </section>
+<section id="pathInfo">
+<h2>实际绘制与输入</h2>
+<div class="scroll"><table><thead><tr><th>模式</th><th>实例</th><th>实例绘制</th><th>GPU 动画</th><th>实例 KiB</th><th>纹理 KiB</th><th>重新分批</th><th>候选检查</th><th>收集 ms</th></tr></thead><tbody id="physical"></tbody></table></div>
+<p class="subtle">每帧平均数。实例与 GPU 动画按真实绘制计数。实例流和纹理区域分别统计，缓存复用时上传量可为零。候选收集包括索引维护，多个并行查询的耗时会累加。</p>
+</section>
 <section id="ab"><div class="line"><h2>合并上传改变了多少？</h2><div class="toggle" id="layouts"></div></div>
 <p class="subtle">同一布局、同一负载，条长表示每帧平均耗时，越短越好。上方按钮可切换负载。</p><div id="bars" class="compare"></div>
 <div class="scroll"><table><thead><tr><th>负载</th><th>逐次 ms</th><th>合并 ms</th><th>耗时变化</th><th>逐次 FPS</th><th>合并 FPS</th></tr></thead><tbody id="difference"></tbody></table></div>
@@ -83,6 +88,8 @@ function draw(){
  }).join('');
  const series=(r,key,digits)=>r.byRound.map(t=>fixed(t[key],digits)).join('　/　');
  byId('rounds').innerHTML=sample.map(r=>'<tr><td>'+field(r)+'</td><td>'+series(r,'fps',1)+'</td><td>'+series(r,'p95',2)+'</td><td>'+fixed(r.worst)+'</td><td>'+fixed(r.build,1)+'</td><td>'+fixed(r.changes,1)+'</td><td>'+series(r,'gib',2)+'</td><td>'+series(r,'peak',2)+'</td></tr>').join('');
+ byId('pathInfo').hidden=!sample.some(r=>r.instances!=null||r.rebuilds!=null||r.rayTested!=null);
+ byId('physical').innerHTML=sample.map(r=>'<tr><td>'+field(r)+'</td>'+[r.instances,r.instanceDraws,r.gpuAnimated,r.instanceKiB,r.textureRegionKiB,r.rebuilds,r.rayTested,r.rayGatherMs].map((v,k)=>'<td>'+fixed(v,k===7?4:2)+'</td>').join('')+'</tr>').join('');
  byId('ab').hidden=paths.length<2;
  if(paths.length===2){
  toggle('layouts',spaces,layout,v=>layout=v);
@@ -92,7 +99,8 @@ function draw(){
  }
 }
 const meta=DATA.meta;
-[meta.gpu,meta.cpu,meta.resolution,meta.rhi,meta.configuration,'UE '+meta.engine.split('-')[0],meta.hud?'仪表开启':'仪表关闭'].forEach(s=>{const el=document.createElement('span');el.textContent=s;byId('spec').append(el)});
+const displayPath={Gpu:'GPU 动画',Mesh:'普通网格',Instanced:'硬件实例'}[meta.renderer]||meta.renderer;
+[meta.gpu,meta.cpu,meta.resolution,meta.rhi,meta.configuration,displayPath,meta.rayThreshold==null?'':('画布索引 '+(meta.rayThreshold>0?'≥ '+meta.rayThreshold:'关闭')),'UE '+meta.engine.split('-')[0],meta.hud?'仪表开启':'仪表关闭'].filter(Boolean).forEach(s=>{const el=document.createElement('span');el.textContent=s;byId('spec').append(el)});
 byId('proof').textContent='每组 '+meta.rounds+' 轮，每轮预热 '+meta.warmup+' 帧、采样 '+meta.frames+' 帧。合计 '+fmt(DATA.total)+' 个实测帧。'+(meta.shots?'截图在预热前完成。':'')+(meta.trace?'本次开启 Insights 跟踪。':'');
 byId('all').innerHTML=pool.map(r=>'<tr><td>'+field(r)+'</td><td>'+labels[r.path]+'</td><td>'+labels[r.motion]+'</td><td class="major">'+fixed(r.fps,1)+'</td><td>'+fixed(r.p95)+'</td><td>'+fixed(r.animation)+'</td><td>'+fixed(r.manager)+'</td><td>'+fixed(r.submit)+'</td><td>'+fixed(r.upload,0)+'</td><td>'+(r.motion==='Input'?r.hits+'/'+r.samples:'—')+'</td></tr>').join('');
 byId('footer').textContent='DreamGUI Gallery　/　01　·　'+meta.binary+'　·　采样时间 '+meta.recorded+'　·　'+(meta.layers?'自动渲染层':'关闭自动渲染层');

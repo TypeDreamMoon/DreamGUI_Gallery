@@ -111,6 +111,7 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 	void StudioInput(double Delta);
 	void Showroom();
 	void StudioTestTick();
+	void StudioReel();
 	void SaveStudioPhoto();
 	void UpdateStudioPhoto();
 	TSharedPtr<class FSceneViewExtensionBase, ESPMode::ThreadSafe> SceneSmoothing;

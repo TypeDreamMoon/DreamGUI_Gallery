@@ -284,8 +284,10 @@ bool FGalleryShowcase::Tick(float Seconds)
 		Run();
 	}
 	NavKeys();
+	const bool bRecordingStudio = bReel && bStudioTest && Frame==1006 && ReelFrames<600;
+	if (bRecordingStudio) StudioReel();
 	if (Next.IsSet() || bRebuild) Mount(Next.Get(Page));
-	const double Delta = (bTest || bHarborTest || bStudioTest) ? (bReel ? 1./30. : 1./60.) : FMath::Clamp(double(Seconds), 0., .075);
+	const double Delta = (bTest || bHarborTest || bStudioTest) ? ((bRecordingStudio || (bReel && bTest)) ? 1./30. : 1./60.) : FMath::Clamp(double(Seconds), 0., .075);
 	Age += Delta;
 	for (auto& Update : Animate) Update(Delta);
 	if (bInspect && Root) UpdateInspection(false);

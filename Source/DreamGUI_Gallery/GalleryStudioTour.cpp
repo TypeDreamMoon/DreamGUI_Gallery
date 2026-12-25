@@ -22,6 +22,11 @@ void FGalleryShowcase::StudioTestTick()
 {
 	if (S.bRequestExit || S.Step==EGalleryStep::Failed || FScreenshotRequest::IsScreenshotRequested()) return;
 	if (!S.Input.IsValid() || !S.Player.IsValid()) { S.Failure(TEXT("Missing studio input")); return; }
+	if (bReel && Frame==1006 && ReelFrames<600)
+	{
+		FScreenshotRequest::RequestScreenshot(Shots/FString::Printf(TEXT("Car-%04d.png"),ReelFrames++),false,false);
+		return;
+	}
 	const int32 At=Frame++;
 	if (At==0)
 	{
@@ -185,15 +190,51 @@ void FGalleryShowcase::StudioTestTick()
 	if (At==987) Check(Studio && Car.Color==INDEX_NONE && Car.bBronze && Car.Elevation>12.,TEXT("restore the custom configuration"));
 	Tap(990,Pixel(1611,82));
 	if (At==1002) Check(Car.Color==0 && !Car.bBronze && !Car.bDoors && Car.Angle==41.,TEXT("restore showroom defaults"));
-	Tap(1006,Pixel(173,82));
+	if (bReel && At==1006) S.Owner.ShowExhibit(EGalleryPage::Home);
+	else if (!bReel) Tap(1006,Pixel(173,82));
 	if (At==1021)
 	{
 		Check(Page==EGalleryPage::Home && !Studio && S.Camera->GetActorLocation().IsNearlyZero() &&
 			S.Camera->GetCameraComponent()->FieldOfView==90.f,TEXT("restore the Gallery camera"));
 		if (S.bRequestExit) return;
+		if (bReel)
+		{
+			Check(ReelFrames==600,TEXT("record a complete studio orbit"));
+			if (S.bRequestExit) return;
+			UE_LOG(LogStudioTour,Display,TEXT("STUDIO REEL frames=%d rate=30"),ReelFrames);
+		}
 		S.Input->RetirePointer(Id);
 		UE_LOG(LogStudioTour,Display,TEXT("STUDIO TOUR PASS assertions=%d dir=%s"),Assertions,*Shots);
 		S.bRequestExit=true;
 		S.ExitCountdown=4;
+	}
+}
+
+// A deterministic 20-second product orbit for the optional capture. Reuse the
+// actual turntable, material instances and door hinges. No viewport capture or
+// scripted animation runs during ordinary play.
+void FGalleryShowcase::StudioReel()
+{
+	const int32 N=ReelFrames;
+	auto Ease=[](double X){return FMath::SmoothStep(0.,1.,X);};
+	Car.bSpin=false;
+	Car.bDoors=N>=108 && N<165;
+	Car.bSatin=N>=72 && N<108;
+	Car.bBronze=N>=128 && N<349;
+	Car.bLights=N<77 || N>=99;
+	if (N<210)
+	{
+		Car.Color=N<38 ? 0 : N<89 ? 2 : N<132 ? 3 : 4;
+		Car.Angle=Car.TargetAngle=41.+17.*Ease(N/84.)-36.*Ease((N-113.)/90.);
+		Car.Elevation=8.2+3.5*Ease(N/92.)-4.3*Ease((N-108.)/93.);
+	}
+	else
+	{
+		if (!Car.bPhoto) { Car.bPhoto=true; bRebuild=true; }
+		const double T=Ease((N-210.)/363.);
+		Car.Color=N<333?2:N<458?1:N<533?6:0;
+		Car.Angle=Car.TargetAngle=41.+360.*T;
+		Car.Elevation=7.+5.1*FMath::Square(FMath::Sin(T*UE_TWO_PI));
+		Car.Range=Car.TargetRange=814.-69.*FMath::Square(FMath::Sin(T*UE_PI));
 	}
 }

@@ -15,6 +15,7 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 {
 	bTest = FParse::Param(Args, TEXT("GalleryExhibitTest")) && !GIsEditor;
 	if (bTest) S.bExit = true;
+	bReel = bTest && FParse::Param(Args, TEXT("GalleryExhibitMovie"));
 	bChinese = FInternationalization::Get().GetCurrentLanguage()->GetTwoLetterISOLanguageName() == TEXT("zh");
 	FString Language;
 	if (FParse::Value(Args, TEXT("GalleryLanguage="), Language))
@@ -224,7 +225,7 @@ bool FGalleryShowcase::Tick(float Seconds)
 	}
 	NavKeys();
 	if (Next.IsSet() || bRebuild) Mount(Next.Get(Page));
-	const double Delta = bTest ? 1./60. : FMath::Clamp(double(Seconds), 0., .075);
+	const double Delta = bTest ? (bReel ? 1./30. : 1./60.) : FMath::Clamp(double(Seconds), 0., .075);
 	Age += Delta;
 	for (auto& Update : Animate) Update(Delta);
 	if (bInspect && Root) UpdateInspection(false);

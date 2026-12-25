@@ -7,6 +7,7 @@ param(
     [ValidateSet('zh','en')][string]$Language = 'zh',
     [ValidateRange(640,7680)][int]$Width = 1920,
     [ValidateRange(480,4320)][int]$Height = 1080,
+    [switch]$Movie,
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,11 @@ $log = Join-Path $out 'run.log'
 $launch += @('-GalleryExhibitTest','-GalleryExit',"-GalleryLanguage=$Language",
     '-NoHMD','-NoLiveCoding','-NoSound','-NoP4','-NoSplash','-unattended','-RenderOffScreen',
     '-Windowed','-ForceRes',"-ResX=$Width","-ResY=$Height",'-NoVSync',('-abslog="{0}"' -f $log))
+if ($Movie) {
+    if ($Width % 2 -or $Height % 2) { throw 'The video dimensions need to be even.' }
+    $ffmpeg = (Get-Command -Name ffmpeg -CommandType Application -ErrorAction Stop).Source
+    $launch += '-GalleryExhibitMovie'
+}
 if ($DryRun) { Write-Output ('"{0}" {1}' -f $exe.FullName,($launch -join ' ')); return }
 
 [void][IO.Directory]::CreateDirectory($out)
@@ -71,5 +77,16 @@ foreach ($name in '00-Gallery','00-Guide','00-Alternate','01-Buttons','02-Flight
         }
     } elseif ($actualW -ne $Width -or $actualH -ne $Height) { throw "Unexpected resolution for $name." }
     Copy-Item -LiteralPath $png.FullName -Destination (Join-Path $out $png.Name)
+}
+if ($Movie) {
+    if (@($lines -match 'EXHIBIT REEL frames=600 rate=30').Count -ne 1) { throw 'Invalid recording length.' }
+    $frames = @(Get-ChildItem -LiteralPath $source -File -Filter 'Scene-*.png')
+    if ($frames.Count -ne 600 -or @($frames | Where-Object { $_.Length -lt 1024 -or $_.LastWriteTimeUtc -lt $start }).Count) {
+        throw "Missing rendered frames in $source."
+    }
+    $video = Join-Path $out 'Exhibits.mp4'
+    & $ffmpeg -hide_banner -loglevel error -n -framerate 30 -start_number 0 -i (Join-Path $source 'Scene-%04d.png') -frames:v 600 -an -vcodec libx264 -pix_fmt yuv420p -threads 6 -crf 16 -preset medium -movflags +faststart $video
+    $code = $LASTEXITCODE
+    if ($code -ne 0 -or !(Test-Path -LiteralPath $video)) { throw "Failed to encode the exhibit reel ($code)." }
 }
 Write-Host "Verified $steps assertions and eleven rendered images. Files in $out"

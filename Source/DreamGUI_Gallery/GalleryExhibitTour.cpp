@@ -34,6 +34,24 @@ void FGalleryShowcase::TestTick()
 			S.Viewport.X, S.Viewport.Y, bChinese ? TEXT("zh") : TEXT("en"), *Shots);
 	}
 
+	if (bReel)
+	{
+		// Capture only the launcher and its five new exhibits. No timed benchmark
+		// or inspector reading is included. Do not issue the same gesture twice
+		// while holding a shot. The scene's 30 Hz simulation keeps advancing.
+		struct FClip { int32 Begin, End, Duration; };
+		constexpr FClip Clips[] = {
+			{39,39,90}, {140,249,120}, {309,368,90}, {386,429,90}, {468,523,90}, {565,671,120}
+		};
+		for (const FClip& Clip : Clips)
+		{
+			if (Frame < Clip.Begin || Frame > Clip.End) continue;
+			FScreenshotRequest::RequestScreenshot(Shots / FString::Printf(TEXT("Scene-%04d.png"), ReelFrames++), false, false);
+			if (Frame == Clip.End && HoldFrames++ < Clip.Duration - (Clip.End - Clip.Begin + 1)) return;
+			HoldFrames = 0;
+			break;
+		}
+	}
 	const int32 At = Frame++;
 	constexpr int32 Pointer = 7367;
 	const double K = GalleryLayout::Fit(S.Viewport);
@@ -70,7 +88,8 @@ void FGalleryShowcase::TestTick()
 		// An uncapped tour can advance dozens of frames before the first CJK
 		// raster jobs complete. Drain only the fonts in the visible test scene,
 		// leaving frames for layout, atlas upload and the render thread.
-		if (At == When - 8 || At == When - 4)
+		if (At == When - 8 || At == When - 4 || (bReel && When == 38 &&
+			(At == 137 || At == 302 || At == 381 || At == 464 || At == 561)))
 		{
 			TArray<UDreamWidget*> Visible;
 			UDreamWidget::CollectChildrenWidgets(Root ? Root : S.Owner.Overlay.Get(), Visible, true);
@@ -249,6 +268,12 @@ void FGalleryShowcase::TestTick()
 	{
 		Check(Page == EGalleryPage::Home && !WorldDisplay.IsValid() && !S.Input->GetTextTarget(), TEXT("clean exit to home"));
 		if (S.bRequestExit) return;
+		if (bReel)
+		{
+			Check(ReelFrames == 600, TEXT("all 20 seconds of the exhibit reel"));
+			if (S.bRequestExit) return;
+			UE_LOG(LogExhibitTour, Display, TEXT("EXHIBIT REEL frames=%d rate=30"), ReelFrames);
+		}
 		S.Input->RetirePointer(Pointer);
 		UE_LOG(LogExhibitTour, Display, TEXT("EXHIBIT TOUR PASS assertions=%d shots=11 dir=%s"), Assertions, *Shots);
 		S.bRequestExit = true;

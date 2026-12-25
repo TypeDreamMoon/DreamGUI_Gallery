@@ -150,6 +150,9 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 
 	// In-process tour of the same DreamGUI pointer path used by a player.
 	bool bTest = false;
+	bool bReel = false;
+	int32 ReelFrames = 0;
+	int32 HoldFrames = 0;
 	int32 Frame = 0;
 	FString Shots;
 	int32 Assertions = 0;

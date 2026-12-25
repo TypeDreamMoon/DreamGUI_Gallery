@@ -12,6 +12,8 @@
 #include "Core/DreamUIManager.h"
 #include "Core/DreamUserWidget.h"
 #include "DreamUIBPLibrary.h"
+#include "DreamUIRender/DreamUIBaseShaders.h"
+#include "SceneInterface.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Event/DreamUIInputSubsystem.h"
@@ -148,7 +150,8 @@ bool FGallerySession::Start(APlayerController* PC)
 	Motion = Owner.StartMotion;
 	FString Style;
 	FParse::Value(Args, TEXT("GalleryMotion="), Style);
-	if (Style.Equals(TEXT("spin"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Spin;
+	if (Style.Equals(TEXT("wave"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Wave;
+	else if (Style.Equals(TEXT("spin"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Spin;
 	if (Style.Equals(TEXT("color"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Color;
 	if (Style.Equals(TEXT("still"), ESearchCase::IgnoreCase)) Motion = EGalleryMotion::Still;
 
@@ -156,10 +159,11 @@ bool FGallerySession::Start(APlayerController* PC)
 	if (GConfig) GConfig->GetBool(TEXT("DreamGUI.Gallery"), TEXT("StartInXR"), bHeadsetPackage, GEngineIni);
 	bSpatialPreview = FParse::Param(Args, TEXT("GalleryXRPreview"));
 	bSpatial = bHeadsetPackage || bSpatialPreview || FParse::Param(Args, TEXT("GalleryXRWall"));
-	// A desktop viewer opens on the animated stream. Benchmarks always name their path
-	// explicitly, and use the ordinary mesh by default for historical comparisons.
-	if (!bSpatial && !bCommandLine && !bTour && Requested.IsEmpty()
-		&& Owner.GetWorld()->GetFeatureLevel() >= ERHIFeatureLevel::SM5)
+	// Interactive devices use the renderer's actual shader and runtime eligibility.
+	// Historical command-line runs keep the ordinary mesh unless a path was specified.
+	const FSceneInterface* Scene = Owner.GetWorld()->Scene;
+	if (!bCommandLine && !bTour && Requested.IsEmpty() && Scene
+		&& FDreamUIRectVS::SupportsRuntime(Scene->GetShaderPlatform(), Scene->GetFeatureLevel()))
 		Renderer = EGalleryRenderer::Gpu;
 	if (bSpatial)
 	{

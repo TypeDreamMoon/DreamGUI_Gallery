@@ -22,7 +22,7 @@ pwsh -NoProfile -File .\Tools\Stages\NewStageReport.ps1 -Manifest .\Saved\stages
 ```
 
 - `source` 为相对 `Saved/Comparisons` 的两层目录名，使用字母、数字、连字符或下划线。每个变体应有原始 `frames.csv`、`summary.csv`、`report.json`。用 `-Comparisons` 指定其他根目录。输出父目录需已存在，已有文件会拒绝覆盖。
-- `stage` 从 0 开始递增，同一阶段可以重复。首条是默认原始参照，可在所有阶段 0 的记录间切换。前阶段取当前阶段之前的最后一条记录，建议把实际继承的变体放在该阶段末尾。
+- `stage` 从 0 开始递增，同一阶段可以重复。默认选择阶段 0 第一条开启合并上传的记录，若没有则选首条。也可在所有阶段 0 的记录间切换。前阶段取当前阶段之前的最后一条记录，建议把实际继承的变体放在该阶段末尾。
 - `workload` 默认为 `full`，表示调用方确认负载同等。按钮数量相同仍可能有视觉、更新频率或输入路径差异。语义改变或尚未确认等价时，请明确填入不同标记并用 `note` 解释。标记区分大小写。
 - 截图状态优先从批次目录的 `runs.json` 按 `folder` 读取。缺少对应条目时可显式填写布尔值 `shots`。Trace 默认按变体目录中是否存在 `gallery.utrace` 判断，归档时若省略了跟踪文件，请补 `trace: true`。与已有记录冲突的声明会报错。
 - `name`、`source`、`workload`、可选的 `revision` 和 `note`、硬件型号与测试设置将出现在页面中。仅填写可公开的简短文本。页面不嵌入日志、机器目录、`runs.json` 中的原始路径或整个输入清单。

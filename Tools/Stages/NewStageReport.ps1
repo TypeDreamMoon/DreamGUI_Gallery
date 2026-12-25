@@ -56,7 +56,8 @@ $summaryFields = $timing + @{
     sectionPatches='section_patches'; buildMs='build_ms'; managerMs='manager_ms'; submitMs='submit_ms'; recordMs='record_ms'
 }
 $optional = 'processMiB','peakProcessMiB','rayQueries','rayVisuals','rayTested','rayGatherMs','rayBuilds',
-    'rayReuses','instances','instanceDraws','instanceSections','gpuAnimated','textureRegions','textureCommands'
+    'rayReuses','rayRefits','rayCandidates','rayFallbacks','instances','instanceDraws','instanceSections','instanceFallbacks',
+    'instanceKiB','gpuAnimated','textureRegions','textureCommands','textureRegionKiB','geometryCopies','rebuilds','refreshes'
 $settings = 'engine','configuration','cpu','gpu','rhi','editorBinary','width','height','buttons','columns','rows',
     'hud','autoLayers','warmupFrames','sampleFrames','r.VSync','t.MaxFPS','r.ScreenPercentage',
     'r.DreamUI.WorldRayIndex','r.DreamUI.RenderLayers'
@@ -173,7 +174,7 @@ function Read-Run($Entry, [string]$Directory) {
         foreach ($field in $optional) {
             if ($null -eq $case[$field]) { continue }
             $detail[$field] = Read-Number $case[$field] "$key/$field"
-            $column = ($field -creplace '([A-Z])','_$1').ToLowerInvariant().Replace('mi_b','mib')
+            $column = ($field -creplace '([A-Z])','_$1').ToLowerInvariant().Replace('mi_b','mib').Replace('ki_b','kib')
             if ($line.PSObject.Properties[$column] -and
                 [math]::Abs((Read-Number $line.$column $key)-$detail[$field]) -gt .00501) { throw "Summary mismatch in $key/$field." }
         }
@@ -216,6 +217,12 @@ function Read-Run($Entry, [string]$Directory) {
         }
         $rows[$group] = $row
     }
+    $options = [ordered]@{}
+    foreach ($key in 'r.DreamUI.RectTintOnly','r.DreamUI.CompactCanvasTextures','r.DreamUI.RefreshWorldRootMoves',
+        'r.DreamUI.DeferRefreshCombine','r.DreamUI.ParallelGeometryRefreshMin','r.DreamUI.RecycleGeometrySnapshots',
+        'r.DreamUI.CanvasRayIndexMinVisuals') {
+        if ($null -ne $report[$key]) { $options[$key] = Read-Number $report[$key] $key }
+    }
     $meta.rounds = $rounds
     $meta.order = $order -join ','
     $spaces = @($report.results | ForEach-Object { $_.space } | Sort-Object -Unique)
@@ -224,7 +231,8 @@ function Read-Run($Entry, [string]$Directory) {
         stage=[int]$Entry.stage; name=(Get-PublicLabel $Entry.name); source=$Entry.source
         revision=(Get-PublicLabel $Entry['revision']); note=(Get-PublicLabel $Entry['note'])
         workload=$(if ($Entry['workload']) { Get-PublicLabel $Entry.workload } else { 'full' })
-        batching=$report.rowBatching; meta=$meta; rows=$rows; frames=$raw.Count
+        batching=$report.rowBatching; renderer=(Get-PublicLabel ($report['renderer'] ?? 'Mesh')); options=$options
+        meta=$meta; rows=$rows; frames=$raw.Count
     }
 }
 

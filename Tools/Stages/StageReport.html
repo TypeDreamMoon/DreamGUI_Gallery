@@ -84,10 +84,11 @@ const layouts=Object.fromEntries(Object.entries(labels).filter(([k])=>runs.some(
 const state={layout:layouts.WorldSpace?'WorldSpace':Object.keys(layouts)[0],motion:'Wave',hz:'60',metric:'fps',tab:'cpu',base:0,relative:'base'};
 const tabs={
  cpu:['线程与提交','GT、RT 和 GPU 可以并行，耗时不能相加。GPU 均值只使用正数样本。单位为 ms。',{gameMs:'GT',renderMs:'RT',gpuMs:'GPU',gpuSamples:'GPU 样本',animationMs:'动画',managerMs:'管理',submitMs:'提交',recordMs:'记录'}],
- ui:['绘制与写入','UI 批次、顶点、上传量、数据纹理更新与区段修改为各轮每帧均值的平均。Flush 是采样区间内的调用总数。',{canvases:'画布',batches:'UI 批次',vertices:'顶点',uploadKiB:'上传 KiB',dataTextureUpdates:'行写入',rowBatchFlushes:'Flush 总计',sectionPatches:'区段修改',textureRegions:'纹理区域',textureCommands:'纹理命令'}],
+ ui:['绘制与写入','顶点按逻辑几何统计。GT 载荷包含几何与纹理逻辑写入，纹理区域统计实际更新跨度。实例缓冲在「实例」中单列。',{canvases:'画布',batches:'UI 批次',vertices:'顶点',uploadKiB:'GT 载荷 KiB',dataTextureUpdates:'行写入',rowBatchFlushes:'合并轮次',textureRegions:'纹理区域',textureCommands:'纹理命令',textureRegionKiB:'区域 KiB'}],
+ geo:['几何复用','每帧均值。几何快照和渲染区段可能来自同一批次，重建与原位刷新分开计数。',{geometryCopies:'几何副本',rebuilds:'重新分批',refreshes:'原位刷新',sectionPatches:'区段修改'}],
  mem:['内存与输入','进程工作集取各轮采样末读数的平均，峰值取进程启动以来的最高读数。点击数为各轮报告的校验计数之和，仅指针负载逐帧命中。',{processMiB:'工作集 MiB',peakProcessMiB:'峰值 MiB',buildMs:'构建 ms',probeClicks:'点击校验',sweepHits:'命中 / 采样帧'}],
- ray:['射线','取各轮每帧计数的平均。射线收集耗时单位为 ms。',{rayQueries:'查询',rayVisuals:'视觉对象',rayTested:'检测',rayGatherMs:'收集 ms',rayBuilds:'构建',rayReuses:'复用'}],
- inst:['实例','每帧平均计数。实例绘制和逻辑区段分别记录。',{instances:'实例',instanceDraws:'实例绘制',instanceSections:'实例区段',gpuAnimated:'GPU 动画'}]
+ ray:['射线','含维护和候选收集，并行画布的时间会累加。精确命中与事件派发另计。',{rayQueries:'查询',rayVisuals:'视觉对象',rayTested:'检测',rayGatherMs:'收集 ms',rayBuilds:'构建',rayReuses:'复用',rayRefits:'局部更新',rayCandidates:'候选',rayFallbacks:'回退画布'}],
+ inst:['实例','每帧平均数。GPU 动画以实际绘制计数，实例流只计上传时的字节数。',{instances:'实例',instanceDraws:'实例绘制',instanceSections:'实例区段',instanceFallbacks:'回退区段',instanceKiB:'实例流 KiB',gpuAnimated:'GPU 动画'}]
 };
 function choices(id,options){
  const box=$(id);
@@ -204,9 +205,10 @@ $('sources').innerHTML=runs.map((r,i)=>{
  if(r.stage===0)$('base').add(new Option(r.name,i));
  return '<article>'+name(r)+'　<span class="muted">'+esc(r.source)+'　'+esc(r.revision)+'</span>'+
   '<p>'+esc([m.engine,m.gpu,m.cpu,m.rhi,m.configuration,enabled(m.editorBinary)==='开'?'Editor -game':'Win64',m.width+' × '+m.height].join(' · '))+'</p>'+
-  '<p>'+esc([m.columns+' × '+m.rows+' 按钮',m.rounds+' 轮 / 预热 '+m.warmupFrames+' / 采样 '+m.sampleFrames,'工作负载 '+r.workload,'行合并 '+enabled(r.batching),
+  '<p>'+esc([m.columns+' × '+m.rows+' 按钮',m.rounds+' 轮 / 预热 '+m.warmupFrames+' / 采样 '+m.sampleFrames,'工作负载 '+r.workload,'渲染 '+r.renderer,'行合并 '+enabled(r.batching),
   'HUD '+enabled(m.hud),'自动分层 '+enabled(m.autoLayers),'截图 '+enabled(m.shots),'Trace '+enabled(m.trace)].join(' · '))+'</p>'+
   '<p>'+esc(Object.keys(m).filter(k=>k.includes('.')).map(k=>k+' = '+m[k]).join(' · '))+'</p>'+
+  '<p>'+esc(Object.entries(r.options).map(([k,v])=>k+' = '+v).join(' · '))+'</p>'+
   (r.note?'<p class="accent">'+esc(r.note)+'</p>':'')+'</article>';
 }).join('');
 $('base').onchange=ev=>{state.base=Number(ev.target.value);render()};

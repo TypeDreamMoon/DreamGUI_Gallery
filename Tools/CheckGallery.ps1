@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$Executable,
     [int]$Width = 1920,
     [int]$Height = 1080,
+    [ValidateSet('Mesh','Instanced')][string]$Renderer = 'Mesh',
     [switch]$Movie
 )
 
@@ -21,6 +22,7 @@ $log = Join-Path $out 'run.log'
 $launch = @('-GalleryTour','-GalleryExit','-unattended','-Windowed','-RenderOffScreen','-ForceRes',"-ResX=$Width","-ResY=$Height",'-NoVSync',
     '-NoSound','-NoSplash','-NoHMD',('-abslog="{0}"' -f $log))
 if ($Movie) { $launch += '-GalleryMovie' }
+if ($Renderer -ne 'Mesh') { $launch += "-GalleryRenderer=$Renderer" }
 $game = Start-Process -FilePath $exe.FullName -ArgumentList $launch -WindowStyle Hidden -WorkingDirectory $exe.DirectoryName -PassThru
 Write-Host "Testing controls. Log $log"
 try {
@@ -36,6 +38,10 @@ if ($lines -match 'GALLERY FAIL|Assertion failed:|Fatal error:|Ensure condition 
 }
 $pass = @($lines | Where-Object { $_ -match 'GALLERY TOUR PASS shots=3 movie=\d+ dir=' })
 if ($pass.Count -ne 1 -or !($lines -match 'GALLERY PASS cases=10 ')) { throw "Missing comparison or interaction results in $log" }
+if ($Renderer -ne 'Mesh') {
+    $rectChecks = @($lines | Where-Object { $_ -match "GALLERY RECT path=$Renderer instances=([\d.]+)" -and [double]$Matches[1] -ge 10000 })
+    if ($rectChecks.Count -ne 10) { throw "Expected ten hardware draws of the complete wall. See $log" }
+}
 $source = ($pass[0] -split ' dir=',2)[1].Trim()
 if ($source -notmatch '[/\\]Saved[/\\]GalleryTour[/\\]\d{8}-\d{6}-[A-Fa-f0-9]{8}$') { throw 'Unexpected capture location.' }
 foreach ($file in 'Screen.png','World.png','Results.png') {

@@ -22,6 +22,7 @@ param(
     [switch]$NoHUD,
     [switch]$NoLayers,
     [switch]$NoCanvasRayIndex,
+    [ValidateSet('Mesh','Instanced')][string]$Renderer = 'Mesh',
     [switch]$Shots,
     [switch]$Trace,
     [switch]$DryRun
@@ -72,6 +73,7 @@ function Confirm-GalleryRun {
         throw 'The benchmark requires a real RHI with VSync and the frame cap disabled.'
     }
     if ($NoCanvasRayIndex -and $report.'r.DreamUI.CanvasRayIndexMinVisuals' -ne 0) { throw 'Canvas ray index switch was not applied.' }
+    if ($Renderer -ne 'Mesh' -and $report.renderer -ne $Renderer) { throw 'Wrong render path.' }
     $expected = $spaces.Count * $Rounds * 5
     $raw = @(Import-Csv -LiteralPath (Join-Path $Source 'frames.csv') -Encoding utf8)
     $compact = @(Import-Csv -LiteralPath (Join-Path $Source 'summary.csv') -Encoding utf8)
@@ -89,7 +91,9 @@ function Confirm-GalleryRun {
         $seen[$key] = $true
         $canvasCount = if ($case.space -eq 'WorldSplit') { 10000 } else { 1 }
         if ($case.frames -ne $Frames -or $case.canvases -ne $canvasCount -or $case.probeClicks -ne 5 -or
-            $case.vertices -lt 40000 -or $case.batches -lt $canvasCount -or
+            $case.vertices -lt 40000 -or $case.batches -lt 1 -or
+            ($Renderer -eq 'Mesh' -and $case.batches -lt $canvasCount) -or
+            ($Renderer -ne 'Mesh' -and ($case.instances -lt 10000 -or $case.instanceSections -lt $canvasCount -or $case.instanceDraws -lt 1)) -or
             $case.sweepHits -ne ([int]$case.sweep * $Frames) -or
             $case.rowBatchFlushes -ne ([int]$report.rowBatching * $Frames)) { throw "Incomplete workload $key." }
         if ($case.PSObject.Properties['processMiB']) {
@@ -141,6 +145,7 @@ foreach ($variant in $variants) {
     if ($NoHUD) { $launch += '-GalleryNoHUD' }
     if ($NoLayers) { $launch += '-GalleryNoLayers' }
     if ($NoCanvasRayIndex) { $launch += '-GalleryNoCanvasRayIndex' }
+    if ($Renderer -ne 'Mesh') { $launch += "-GalleryRenderer=$Renderer" }
     if ($Shots) { $launch += '-GalleryShots' }
     if ($Trace) { $launch += @('-trace=cpu,frame,region,bookmark,DreamUIDetail',('-tracefile="{0}\gallery.utrace"' -f $dest)) }
     if ($DryRun) { Write-Output ('"{0}" {1}' -f $exe, ($launch -join ' ')); continue }
@@ -174,7 +179,7 @@ foreach ($variant in $variants) {
         Copy-Item -LiteralPath (Join-Path $sourceDir $file) -Destination (Join-Path $dest $file)
     }
     $inventory.Add([ordered]@{ mode=$variant; folder=$variant; original=$sourceDir; shots=[bool]$Shots })
-    $summary.Add("## $variant")
+    $summary.Add("## $variant / $Renderer")
     $summary.Add('')
     $summary.Add("$($data.engine) / $($data.configuration) / $($data.rhi) / $($data.gpu) / $($data.cpu)")
     $summary.Add('')

@@ -13,6 +13,7 @@
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "RenderingThread.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGalleryTour, Log, All);
 
@@ -156,7 +157,30 @@ void FGallerySession::DriveTour()
 	Key(520, EKeys::T);
 	Expect(525, bTilt && Space == EGallerySpace::World, TEXT("tilt from screen shortcut"));
 
-	if (Frame == 527 && Error.IsEmpty())
+	// Reuse the live button tree. The switch must change what actually reaches the hardware.
+	if (Frame == 526) TourRenderer = Renderer;
+	Control(527, 1075, 48);
+	Expect(534, Renderer != TourRenderer, TEXT("renderer control"));
+	Key(544, EKeys::I);
+	if (Frame == 535 || Frame == 552)
+	{
+		FlushRenderingCommands();
+		StartStats = DreamUIRenderStats::TakeSnapshot(false);
+	}
+	if (Frame == 540 || Frame == 557)
+	{
+		FlushRenderingCommands();
+		const auto Last = DreamUIRenderStats::TakeSnapshot(false);
+		constexpr int32 Slot = int32(DreamUIRenderStats::ECounter::RectInstances);
+		const int64 Drawn = Last.Counters[Slot] - StartStats.Counters[Slot];
+		Expect(Frame, Renderer == EGalleryRenderer::Mesh ? Drawn == 0 : Drawn >= GalleryLayout::Count,
+			TEXT("the selected renderer actually drew the wall"));
+	}
+	Expect(558, Renderer == TourRenderer, TEXT("renderer round trip"));
+	Tile(559, 5062);
+	Expect(565, LastHit == 5062 && Clicks == 4, TEXT("tilted hit after changing renderer"));
+
+	if (Frame == 567 && Error.IsEmpty())
 	{
 		RetireProbe();
 		if (bMovie && MovieFrame != 240) { Failure(TEXT("Incomplete movie capture")); return; }

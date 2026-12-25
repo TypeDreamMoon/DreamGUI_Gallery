@@ -55,6 +55,8 @@ $summaryFields = $timing + @{
     batches='batches'; vertices='vertices'; uploadKiB='upload_kib'; dataTextureUpdates='texture_updates'
     sectionPatches='section_patches'; buildMs='build_ms'; managerMs='manager_ms'; submitMs='submit_ms'; recordMs='record_ms'
 }
+# ConvertTo-Json preserves insertion order. Use the same order in freshly generated and archived reports.
+$orderedFields = @($summaryFields.Keys | Sort-Object -CaseSensitive)
 $optional = 'processMiB','peakProcessMiB','rayQueries','rayVisuals','rayTested','rayGatherMs','rayBuilds',
     'rayReuses','rayRefits','rayCandidates','rayFallbacks','instances','instanceDraws','instanceSections','instanceFallbacks',
     'instanceKiB','gpuAnimated','textureRegions','textureCommands','textureRegionKiB','geometryCopies','rebuilds','refreshes'
@@ -127,7 +129,7 @@ function Read-Run($Entry, [string]$Directory) {
         }
         $bucket = $groups[$group]
         $times = [double[]]::new($n)
-        $sums = @{gameMs=0.0; renderMs=0.0; animationMs=0.0; gpuMs=0.0}
+        $sums = [ordered]@{gameMs=0.0; renderMs=0.0; animationMs=0.0; gpuMs=0.0}
         $validGPU = 0
         for ($i=0; $i -lt $n; ++$i) {
             $frame = $raw[$offset++]
@@ -152,7 +154,7 @@ function Read-Run($Entry, [string]$Directory) {
             $divisor = if ($field -eq 'gpuMs') { $validGPU } else { $n }
             $detail[$field] = if ($divisor) { $sums[$field]/$divisor } else { $null }
         }
-        foreach ($field in $summaryFields.Keys) {
+        foreach ($field in $orderedFields) {
             $csv = $line.($summaryFields[$field])
             if ($field -eq 'gpuMs' -and !$validGPU) {
                 if ($csv -ne '' -or $null -ne $case.gpuMs) { throw "Missing GPU samples in $key." }
@@ -206,7 +208,7 @@ function Read-Run($Entry, [string]$Directory) {
             }
         }
         $row.gpuMs = if ($row.gpuSamples) { $gpuTotal/$row.gpuSamples } else { $null }
-        foreach ($field in (@($summaryFields.Keys) + $optional)) {
+        foreach ($field in ($orderedFields + $optional)) {
             if ($row.Contains($field)) { continue }
             $values = @(foreach ($item in $row.details) { if ($item.Contains($field)) { $item[$field] } })
             if ($values.Count -ne $rounds) { continue }

@@ -1,0 +1,66 @@
+#Requires -Version 7.2
+# Exercise the actual input path and rendering, without moving the system cursor.
+[CmdletBinding(DefaultParameterSetName='Package')]
+param(
+    [Parameter(ParameterSetName='Package',Mandatory)][string]$Executable,
+    [Parameter(ParameterSetName='Editor',Mandatory)][string]$Engine,
+    [ValidateSet('zh','en')][string]$Language = 'zh',
+    [ValidateRange(640,7680)][int]$Width = 1920,
+    [ValidateRange(480,4320)][int]$Height = 1080,
+    [switch]$DryRun
+)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$root = Split-Path -Parent $PSScriptRoot
+$launch = @()
+if ($PSCmdlet.ParameterSetName -eq 'Editor') {
+    $exe = Get-Item -LiteralPath (Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe')
+    $cwd = $root
+    $launch += @(('"{0}"' -f (Join-Path $root 'DreamGUI_Gallery.uproject')), '-game')
+} else {
+    $exe = Get-Item -LiteralPath $Executable
+    $cwd = $exe.DirectoryName
+    if ($exe.Name -ne 'DreamGUI_Gallery.exe' -or !(Test-Path -LiteralPath (Join-Path $cwd 'DreamGUI_Gallery\Content\Paks'))) {
+        throw 'Use the root executable of a packaged Windows Gallery.'
+    }
+}
+$batch = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8)
+$out = Join-Path $root "Saved\ExhibitChecks\$batch"
+$log = Join-Path $out 'run.log'
+$launch += @('-GalleryExhibitTest','-GalleryExit',"-GalleryLanguage=$Language",
+    '-NoHMD','-NoLiveCoding','-NoSound','-NoP4','-NoSplash','-unattended','-RenderOffScreen',
+    '-Windowed','-ForceRes',"-ResX=$Width","-ResY=$Height",'-NoVSync',('-abslog="{0}"' -f $log))
+if ($DryRun) { Write-Output ('"{0}" {1}' -f $exe.FullName,($launch -join ' ')); return }
+
+[void][IO.Directory]::CreateDirectory($out)
+Write-Host "Checking interactive exhibits in $out"
+$start = [datetime]::UtcNow
+$game = Start-Process -FilePath $exe.FullName -ArgumentList $launch -WorkingDirectory $cwd -WindowStyle Hidden -PassThru
+try {
+    if (!$game.WaitForExit(600000)) {
+        if (!$game.HasExited) { $game.Kill($true); $game.WaitForExit() }
+        throw "Exhibit tour timeout. See $log"
+    }
+    if ($game.ExitCode -ne 0) { throw "Exhibit tour exited with $($game.ExitCode). See $log" }
+} finally { $game.Dispose() }
+
+$lines = Get-Content -LiteralPath $log -Encoding utf8
+$pass = @($lines -match 'EXHIBIT TOUR PASS ')
+$begin = @($lines -match 'EXHIBIT TOUR BEGIN ')
+if (($lines -match 'GALLERY FAIL|Assertion failed:|Ensure condition failed:|Fatal error:|Unhandled Exception:') -or
+    $begin.Count -ne 1 -or $begin[0] -notmatch "size=$($Width)x$Height lang=$Language " -or
+    $pass.Count -ne 1 -or $pass[0] -notmatch 'EXHIBIT TOUR PASS assertions=(\d+) shots=9 dir=(.+)$') {
+    throw "Missing or invalid tour result. See $log"
+}
+$steps = [int]$Matches[1]
+$source = [IO.Path]::GetFullPath($Matches[2].Trim())
+$expectedParent = Join-Path $cwd 'Saved\ExhibitTour'
+if ($PSCmdlet.ParameterSetName -eq 'Package') { $expectedParent = Join-Path $cwd 'DreamGUI_Gallery\Saved\ExhibitTour' }
+if ($steps -lt 42 -or (Split-Path $source -Leaf) -notmatch '^\d{8}-\d{6}-[A-Fa-f0-9]{8}$' -or
+    (Split-Path $source -Parent) -ne [IO.Path]::GetFullPath($expectedParent)) { throw 'Unexpected test coverage or image path.' }
+foreach ($name in '00-Gallery','00-Guide','00-Alternate','01-Buttons','02-Flight','03-Motion','04-Signals','05-Type','06-Cargo') {
+    $png = Get-Item -LiteralPath (Join-Path $source "$name.png")
+    if ($png.LastWriteTimeUtc -lt $start -or $png.Length -lt 1024) { throw "Missing fresh $name image." }
+    Copy-Item -LiteralPath $png.FullName -Destination (Join-Path $out $png.Name)
+}
+Write-Host "Verified $steps assertions and nine rendered images. Files in $out"

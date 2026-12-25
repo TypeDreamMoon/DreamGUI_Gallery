@@ -13,7 +13,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogGalleryExhibits, Log, All);
 
 bool FGalleryShowcase::Start(const TCHAR* Args)
 {
-	bTest = FParse::Param(Args, TEXT("GalleryExhibitTest"));
+	bTest = FParse::Param(Args, TEXT("GalleryExhibitTest")) && !GIsEditor;
+	if (bTest) S.bExit = true;
 	bChinese = FInternationalization::Get().GetCurrentLanguage()->GetTwoLetterISOLanguageName() == TEXT("zh");
 	FString Language;
 	if (FParse::Value(Args, TEXT("GalleryLanguage="), Language))
@@ -205,6 +206,7 @@ bool FGalleryShowcase::Tick(float Seconds)
 	const double Delta = bTest ? 1./60. : FMath::Clamp(double(Seconds), 0., .075);
 	Age += Delta;
 	for (auto& Update : Animate) Update(Delta);
+	if (bTest) TestTick();
 	return Page != EGalleryPage::Buttons;
 }
 

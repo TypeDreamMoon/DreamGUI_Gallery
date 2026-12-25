@@ -3,6 +3,7 @@
 #include "GalleryButtonWall.h"
 #include "GalleryLayout.h"
 #include "GalleryTiming.h"
+#include "Event/DreamBaseRaycaster.h"
 
 class ACameraActor;
 class UDreamCanvas;
@@ -132,6 +133,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	EGallerySpace StartSpace = EGallerySpace::Screen;
 	EGalleryMotion StartMotion = EGalleryMotion::Wave;
 	FGalleryLiveStats LastLive;
+	FDreamCanvasRaycastStats StartRayStats;
 	DreamUIRenderStats::FSnapshot StartStats;
 	DreamUIRenderStats::FSnapshot HudStats;
 

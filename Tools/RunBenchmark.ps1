@@ -21,6 +21,7 @@ param(
     [ValidateRange(1,180)][int]$TimeoutMinutes = 45,
     [switch]$NoHUD,
     [switch]$NoLayers,
+    [switch]$NoCanvasRayIndex,
     [switch]$Shots,
     [switch]$Trace,
     [switch]$DryRun
@@ -70,6 +71,7 @@ function Confirm-GalleryRun {
     if ($report.rhi -match 'Null' -or $report.'r.VSync' -ne 0 -or $report.'t.MaxFPS' -ne 0) {
         throw 'The benchmark requires a real RHI with VSync and the frame cap disabled.'
     }
+    if ($NoCanvasRayIndex -and $report.'r.DreamUI.CanvasRayIndexMinVisuals' -ne 0) { throw 'Canvas ray index switch was not applied.' }
     $expected = $spaces.Count * $Rounds * 5
     $raw = @(Import-Csv -LiteralPath (Join-Path $Source 'frames.csv') -Encoding utf8)
     $compact = @(Import-Csv -LiteralPath (Join-Path $Source 'summary.csv') -Encoding utf8)
@@ -138,6 +140,7 @@ foreach ($variant in $variants) {
     $launch += if ($variant -eq 'Immediate') { '-GalleryImmediate' } else { '-GalleryBatchRows' }
     if ($NoHUD) { $launch += '-GalleryNoHUD' }
     if ($NoLayers) { $launch += '-GalleryNoLayers' }
+    if ($NoCanvasRayIndex) { $launch += '-GalleryNoCanvasRayIndex' }
     if ($Shots) { $launch += '-GalleryShots' }
     if ($Trace) { $launch += @('-trace=cpu,frame,region,bookmark,DreamUIDetail',('-tracefile="{0}\gallery.utrace"' -f $dest)) }
     if ($DryRun) { Write-Output ('"{0}" {1}' -f $exe, ($launch -join ' ')); continue }

@@ -352,6 +352,7 @@ void FGallerySession::Advance()
 		// Fence at both boundaries, outside the timed intervals, to count precisely this window.
 		FlushRenderingCommands();
 		FlushAtStart = Manager->GetRectRowBatchPasses();
+		StartRayStats = UDreamBaseRaycaster::GetCanvasRaycastStats();
 		StartStats = DreamUIRenderStats::TakeSnapshot(false);
 		Region = FString::Printf(TEXT("Gallery.%s.%s%s.R%d"), GalleryTiming::Name(Space),
 			GalleryTiming::Name(Motion), C.bSweep ? TEXT(".Input") : TEXT(""), C.Round);
@@ -371,6 +372,17 @@ void FGallerySession::Advance()
 		CloseRegion();
 		FGalleryResult Row{ C, CanvasCount(), LastBuildMs, VerifiedClicks, SweepHits, int32(Manager->GetRectRowBatchPasses() - FlushAtStart), MoveTemp(Samples), {} };
 		Row.Stats.Calculate(Row.Frames, StartStats, EndStats);
+		const FDreamCanvasRaycastStats Rays = UDreamBaseRaycaster::GetCanvasRaycastStats();
+		const double N = double(Row.Frames.Num());
+		Row.Stats.RayQueries = double(Rays.Queries - StartRayStats.Queries) / N;
+		Row.Stats.RayVisuals = double(Rays.Visuals - StartRayStats.Visuals) / N;
+		Row.Stats.RayTested = double(Rays.VisualsTested - StartRayStats.VisualsTested) / N;
+		Row.Stats.RayCandidates = double(Rays.Candidates - StartRayStats.Candidates) / N;
+		Row.Stats.RayBuilds = double(Rays.IndexBuilds - StartRayStats.IndexBuilds) / N;
+		Row.Stats.RayReuses = double(Rays.IndexReuses - StartRayStats.IndexReuses) / N;
+		Row.Stats.RayRefits = double(Rays.IndexRefits - StartRayStats.IndexRefits) / N;
+		Row.Stats.RayFallbacks = double(Rays.FallbackCanvases - StartRayStats.FallbackCanvases) / N;
+		Row.Stats.RayGatherMs = FPlatformTime::ToMilliseconds64(Rays.GatherCycles - StartRayStats.GatherCycles) / N;
 		// Snapshot at the boundary, outside the timed region. This is the process
 		// working set including the engine, never a per-widget or VRAM measurement.
 		const auto Memory = FPlatformMemory::GetStats();

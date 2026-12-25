@@ -20,6 +20,7 @@
 #include "Interaction/UIButton.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "HAL/IConsoleManager.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogButtonField, Log, All);
@@ -114,6 +115,11 @@ bool FGallerySession::Start(APlayerController* PC)
 	bTour = !bCommandLine && !GIsEditor && (bMovie || FParse::Param(Args, TEXT("GalleryTour")));
 	bExit = FParse::Param(Args, TEXT("GalleryExit")) && !GIsEditor;
 	bShots = FParse::Param(Args, TEXT("GalleryShots"));
+	if (bCommandLine && bExit && FParse::Param(Args, TEXT("GalleryNoCanvasRayIndex")))
+	{
+		if (auto* Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("r.DreamUI.CanvasRayIndexMinVisuals")))
+			Switch->Set(0, ECVF_SetByCommandline);
+	}
 	bNoLayers = FParse::Param(Args, TEXT("GalleryNoLayers"));
 	bBatchRows = Owner.bBatchRectWrites;
 	if (FParse::Param(Args, TEXT("GalleryBatchRows"))) bBatchRows = true;

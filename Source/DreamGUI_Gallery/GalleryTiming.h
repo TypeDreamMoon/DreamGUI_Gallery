@@ -49,6 +49,15 @@ struct FGalleryLiveStats
 	double Rebuilds = 0;
 	double Refreshes = 0;
 	double SectionPatches = 0;
+	double RayQueries = 0;
+	double RayVisuals = 0;
+	double RayTested = 0;
+	double RayCandidates = 0;
+	double RayBuilds = 0;
+	double RayReuses = 0;
+	double RayRefits = 0;
+	double RayFallbacks = 0;
+	double RayGatherMs = 0;
 
 	void Calculate(const TArray<FGalleryFrame>& Frames, const DreamUIRenderStats::FSnapshot& Begin,
 		const DreamUIRenderStats::FSnapshot& End);

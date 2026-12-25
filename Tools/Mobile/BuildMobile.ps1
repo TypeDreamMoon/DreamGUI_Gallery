@@ -2,7 +2,7 @@
 # Development only. No configuration edits, checkout changes, installs or device access.
 [CmdletBinding()]
 param(
-    [ValidateSet('Gallery','Quest')][string]$Profile = 'Gallery',
+    [ValidateSet('Gallery','Quest','QuestWall')][string]$Profile = 'Gallery',
     [string]$Engine = $env:DREAMGUI_ENGINE,
     [string]$TestHost,
     [string]$Sdk = $env:ANDROID_HOME,
@@ -16,8 +16,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($DryRun -and $Build) { throw 'Choose -Build or -DryRun.' }
 $gallery = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$quest = $Profile -eq 'Quest'
-if ($quest) {
+$quest = $Profile -in 'Quest','QuestWall'
+if ($Profile -eq 'Quest') {
     if (!$TestHost) { $TestHost = Join-Path (Split-Path -Parent $gallery) 'DreamGUITestHost' }
     $root = (Get-Item -LiteralPath $TestHost).FullName
     $target = 'DreamGUITestHost'
@@ -27,8 +27,8 @@ if ($quest) {
 } else {
     $root = $gallery
     $target = 'DreamGUI_Gallery'
-    $app = 'com.typedreammoon.dreamgui.gallery'
-    $flavor = 'ETC2'
+    $app = if ($quest) { 'com.typedreammoon.dreamguixr.gallerycheck' } else { 'com.typedreammoon.dreamgui.gallery' }
+    $flavor = if ($quest) { 'ASTC' } else { 'ETC2' }
     $map = '/Game/Gallery/Maps/L_01_10000Buttons'
 }
 $project = Join-Path $root "$target.uproject"
@@ -49,11 +49,14 @@ if (($android['bPackageForMetaQuest'] -eq 'True') -ne $quest) { $issues.Add("Set
 if ($quest -and !($descriptor.Plugins | Where-Object { $_.Name -eq 'OpenXR' -and $_.Enabled })) {
     $issues.Add('Enable OpenXR on the test host')
 }
+$scratch = Join-Path $gallery ('.tmp\android-' + [guid]::NewGuid().ToString('N').Substring(0,8))
 $editorArgs = @("$($target)Editor",'Win64','Development',"-Project=$project",'-WaitMutex','-NoEngineChanges','-NoHotReloadFromIDE',"-MaxParallelActions=$Jobs")
 $gameArgs = @($target,'Android','Development',"-Project=$project",'-architecture=arm64','-WaitMutex','-NoEngineChanges','-NoHotReloadFromIDE',"-MaxParallelActions=$Jobs")
+$editorArgs += @('-DisableAdaptiveUnity','-ForceUnity',"-Log=$scratch\Editor.log")
+$gameArgs += @('-DisableAdaptiveUnity','-ForceUnity',"-Log=$scratch\Game.log")
 $archive = Join-Path $gallery "Artifacts\Mobile-$Profile-$([guid]::NewGuid().ToString('N'))"
 $uatArgs = @('BuildCookRun',"-project=$project",'-platform=Android',"-target=$target",'-clientconfig=Development',"-cookflavor=$flavor","-map=$map",
-    '-skipbuildeditor','-skipbuild','-cook','-stage','-pak','-package','-archive',"-archivedirectory=$archive",'-nop4','-unattended','-utf8output',
+    '-skipbuildeditor','-skipbuild','-cook','-stage',"-stagingdirectory=$scratch\stage",'-pak','-package','-archive',"-archivedirectory=$archive",'-nop4','-unattended','-utf8output',
     '-nocompile','-nocompileuat','-nodebuginfo','-additionalcookeroptions=-NoHMD -NoSound -unattended -NoSplash')
 if (!$Build) {
     [pscustomobject]@{ Project=$target; Package=$app; Issues=$issues.ToArray(); Editor=$editorArgs; Game=$gameArgs; PackageArgs=$uatArgs }
@@ -75,8 +78,13 @@ $running = Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe' OR Nam
     Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/','\').Contains($root, [StringComparison]::OrdinalIgnoreCase) }
 if ($running) { throw "Close the $target editor or game before building." }
 
+[void][IO.Directory]::CreateDirectory($scratch)
+Write-Host "Temporary Android build files in $scratch"
+$originalTemp = $env:TEMP,$env:TMP,$env:uebp_LogFolder
 $before = $env:ANDROID_HOME,$env:ANDROID_SDK_ROOT,$env:NDK_ROOT,$env:NDKROOT,$env:JAVA_HOME
 try {
+    $env:TEMP = $env:TMP = $scratch
+    $env:uebp_LogFolder = Join-Path $scratch 'UAT'
     $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT = $Sdk
     $env:NDK_ROOT = $env:NDKROOT = $Ndk
     $env:JAVA_HOME = $JavaHome
@@ -115,4 +123,5 @@ try {
     [pscustomobject]@{ Package=$app; Activity=$activity; SHA256=(Get-FileHash -LiteralPath $apk.FullName -Algorithm SHA256).Hash; Path=$apk.FullName }
 } finally {
     $env:ANDROID_HOME,$env:ANDROID_SDK_ROOT,$env:NDK_ROOT,$env:NDKROOT,$env:JAVA_HOME = $before
+    $env:TEMP,$env:TMP,$env:uebp_LogFolder = $originalTemp
 }

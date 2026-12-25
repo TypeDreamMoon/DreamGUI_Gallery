@@ -40,11 +40,8 @@ UDreamRectBlock* FGalleryDrawing::Box(double X, double Y, double W, double H, FC
 	auto* Face = Node(X, Y, W, H, Parent)->CreateNewVisual<UDreamRectBlock>();
 	Face->SetBodyColor(Fill);
 	Face->SetRaycastTarget(false);
-	if (Radius > 0)
-	{
-		Face->SetCornerRadiusUnitMode(EDreamRectBlockUnitMode::Value);
-		Face->SetCornerRadius(FVector4(Radius, Radius, Radius, Radius));
-	}
+	Face->SetCornerRadiusUnitMode(EDreamRectBlockUnitMode::Value);
+	Face->SetCornerRadius(FVector4(Radius, Radius, Radius, Radius));
 	return Face;
 }
 
@@ -93,7 +90,11 @@ UDreamText* FGalleryDrawing::Text(double X, double Y, double Width, float Size, 
 	const double Height = Size * 1.5;
 	auto* Label = Node(X, Y - Height * .5, Width, Height, Parent)->CreateNewVisual<UDreamText>();
 	Label->SetRaycastTarget(false);
-	if (bChinese && HanFont.IsValid()) Label->SetFont(HanFont.Get());
+	if (bChinese && HanFont.IsValid() && (Caption.IsEmpty() || !FCString::IsPureAnsi(*Caption)))
+	{
+		Label->SetFont(HanFont.Get());
+		if (bStrong) Label->SetFontStyle(EDreamUITextFontStyle::Bold);
+	}
 	else if (bStrong && StrongFont.IsValid()) Label->SetFont(StrongFont.Get());
 	Label->SetParagraphHorizontalAlignment(Alignment);
 	Label->SetFontSize(Size);

@@ -1,17 +1,20 @@
 # DreamGUI Gallery
 
-面向 Unreal Engine 5.8 的可交互 UI 展厅。打开一张地图就能试六个场景，调节飞船引擎、拖动缓动曲线、点击三维信标、排一张海报、给背包装备物品，或者直接跑一万按钮基准。
+面向 Unreal Engine 5.8 的可交互 UI 展厅。在一张地图里体验八个场景。首页按 **8** 进入跑车展厅，按 **7** 环绕灯塔海湾，或按 **1** 运行万按钮基准。
 
-[六个展项与源码导览](Docs/Exhibits.md) · [English quick start](Docs/Exhibits.md#english-quick-start) · [性能数据](Docs/Performance.md) · [运行测试](#重复测试)
+[八个展项与源码导览](Docs/Exhibits.md) · [English quick start](Docs/Exhibits.md#english-quick-start) · [性能数据](Docs/Performance.md) · [运行测试](#重复测试)
 
-![DreamGUI 交互展厅](Docs/Exhibits/Gallery.png)
+![使用三维展牌换车漆](Docs/Exhibits/Studio.png)
+
+[亮面离子蓝](Docs/Exhibits/StudioBlue.png) · [同色哑光](Docs/Exhibits/StudioSatin.png) · [车门打开](Docs/Exhibits/StudioDoors.png) · [灯塔海湾](Docs/Exhibits/Harbor.png) · [展厅全景](Docs/Exhibits/Gallery.png)
 
 ## 快速体验
 
 Windows 包请完整解压，保留 `Engine` 和 `DreamGUI_Gallery` 两个目录，在根目录运行 `DreamGUI_Gallery.exe`。源码运行方式见下节。
 
-- **首页**　点卡片、按数字 1 到 6，或用方向键选择后按 Enter。右上角可切换中英文、查看操作说明或随机体验。
-- **展项内**　按 G 返回首页，Page Up / Page Down 切换展项。飞行、动画、信标、排版和背包里可以用 R 重置当前页，用 D 查看组件。操作状态在本次运行中保留。编辑标题时快捷键让给输入框。
+- **首页**　点卡片、按数字 1 到 8，或用方向键选择后按 Enter。右上角可切换中英文、查看操作说明或随机体验。
+- **跑车展厅**　点右侧色板或拖动色带换漆。拖动车身旋转，滚轮缩放。M 换漆面，L 切车灯，O 开车门。按 P 保存无界面照片。用 `-GalleryExhibit=studio` 直达车展。
+- **展项内**　按 G 返回首页，Page Up / Page Down 切换展项。新展项里可以用 R 重置当前页，用 D 查看组件。操作状态在本次运行中保留。编辑标题时快捷键让给输入框。
 - **基准测试**　打开第一项，点按钮看波纹，按 2 进入世界空间，T 倾斜画布，I 切换渲染路径，B 开始或取消对比。点击左上角标志或按 G 返回。命令行基准、旧交互巡检和头显启动仍直接进入原场景。
 
 | 展项 | 试试看 | 示例实现 |
@@ -22,6 +25,8 @@ Windows 包请完整解压，保留 `Engine` 和 `DreamGUI_Gallery` 两个目录
 | 04 · 世界信标 | 选择正在转动的世界面板上的信标，给它充能 | [2,048 个光点和五条能量条](Source/DreamGUI_Gallery/GallerySignals.cpp) |
 | 05 · 海报排版 | 输入标题，设置样式，把画板单独导出 PNG | [原生文本输入与视口区域截图](Source/DreamGUI_Gallery/GalleryTypeLab.cpp) |
 | 06 · 拖放背包 | 拖到装备栏、分两次点按交换、一键装备 | [指针拖放和槽位状态](Source/DreamGUI_Gallery/GalleryCargo.cpp) |
+| 07 · 灯塔海湾 | 环绕海岛、切换昼夜、让船启航 | [随物体移动的三张世界画布](Source/DreamGUI_Gallery/GalleryHarbor.cpp) |
+| 08 · 跑车定制展厅 | 换车漆和轮毂、开门、拍照 | [3D 展牌与颜色选择](Source/DreamGUI_Gallery/GalleryStudio.cpp) |
 
 [六阶段实测](Docs/Performance.md) · [Quest 3](Docs/Performance.md#quest-3-分区版实机结果) · [小米 14 Pro](Docs/Performance.md#小米-14-pro-实机) · [原始基线](Docs/Baseline.md) · [阶段报告](Tools/Stages/README.md) · [手机与 Quest](Tools/Mobile/README.md)
 

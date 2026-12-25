@@ -8,6 +8,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 struct FGallerySession;
+struct FGalleryInspection;
 class UDreamWorldBatch;
 class UDreamPointerEventData;
 class UDreamProgressBar;
@@ -108,6 +109,11 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 	FGalleryStudioState Car;
 	TSharedPtr<FGalleryStudioScene> Studio;
 	bool bStudioTest = false;
+	bool bLabTest = false;
+	bool bLabMovie = false;
+	TSharedPtr<FGalleryInspection> Inspection;
+	void LabTestTick();
+	void ResetStudio();
 	void StudioInput(double Delta);
 	void Showroom();
 	void StudioTestTick();

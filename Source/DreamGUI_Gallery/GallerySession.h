@@ -119,6 +119,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	int32 LastAutoIndex = INDEX_NONE;
 	int32 SweepHits = 0;
 	bool bSpatial = false;
+	bool bLabXR = false;
 	bool bSpatialPreview = false;
 	bool bSpatialAnchored = false;
 	bool bSpatialShot = false;

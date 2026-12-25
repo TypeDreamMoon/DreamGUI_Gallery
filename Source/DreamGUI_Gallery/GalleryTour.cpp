@@ -162,25 +162,30 @@ void FGallerySession::DriveTour()
 	Control(527, 1075, 48);
 	Expect(534, Renderer != TourRenderer, TEXT("renderer control"));
 	Key(544, EKeys::I);
-	if (Frame == 535 || Frame == 552)
+	Key(561, EKeys::I);
+	if (Frame == 535 || Frame == 552 || Frame == 569)
 	{
 		FlushRenderingCommands();
 		StartStats = DreamUIRenderStats::TakeSnapshot(false);
 	}
-	if (Frame == 540 || Frame == 557)
+	if (Frame == 540 || Frame == 557 || Frame == 574)
 	{
 		FlushRenderingCommands();
 		const auto Last = DreamUIRenderStats::TakeSnapshot(false);
 		constexpr int32 Slot = int32(DreamUIRenderStats::ECounter::RectInstances);
 		const int64 Drawn = Last.Counters[Slot] - StartStats.Counters[Slot];
+		constexpr int32 AnimatedSlot = int32(DreamUIRenderStats::ECounter::RectAnimatedInstances);
+		const int64 Animated = Last.Counters[AnimatedSlot] - StartStats.Counters[AnimatedSlot];
+		Expect(Frame, Renderer == EGalleryRenderer::Gpu ? Animated >= GalleryLayout::Count : Animated == 0,
+			TEXT("GPU animation follows the selected path"));
 		Expect(Frame, Renderer == EGalleryRenderer::Mesh ? Drawn == 0 : Drawn >= GalleryLayout::Count,
 			TEXT("the selected renderer actually drew the wall"));
 	}
-	Expect(558, Renderer == TourRenderer, TEXT("renderer round trip"));
-	Tile(559, 5062);
-	Expect(565, LastHit == 5062 && Clicks == 4, TEXT("tilted hit after changing renderer"));
+	Expect(575, Renderer == TourRenderer, TEXT("renderer round trip"));
+	Tile(576, 5062);
+	Expect(582, LastHit == 5062 && Clicks == 4, TEXT("tilted hit after changing renderer"));
 
-	if (Frame == 567 && Error.IsEmpty())
+	if (Frame == 584 && Error.IsEmpty())
 	{
 		RetireProbe();
 		if (bMovie && MovieFrame != 240) { Failure(TEXT("Incomplete movie capture")); return; }

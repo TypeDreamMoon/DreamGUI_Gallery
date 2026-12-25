@@ -22,7 +22,7 @@ param(
     [switch]$NoHUD,
     [switch]$NoLayers,
     [switch]$NoCanvasRayIndex,
-    [ValidateSet('Mesh','Instanced')][string]$Renderer = 'Mesh',
+    [ValidateSet('Mesh','Instanced','Gpu')][string]$Renderer = 'Mesh',
     [switch]$Shots,
     [switch]$Trace,
     [switch]$DryRun
@@ -93,6 +93,7 @@ function Confirm-GalleryRun {
         if ($case.frames -ne $Frames -or $case.canvases -ne $canvasCount -or $case.probeClicks -ne 5 -or
             $case.vertices -lt 40000 -or $case.batches -lt 1 -or
             ($Renderer -eq 'Mesh' -and $case.batches -lt $canvasCount) -or
+            ($Renderer -eq 'Gpu' -and $case.gpuAnimated -lt 10000) -or
             ($Renderer -ne 'Mesh' -and ($case.instances -lt 10000 -or $case.instanceSections -lt $canvasCount -or $case.instanceDraws -lt 1)) -or
             $case.sweepHits -ne ([int]$case.sweep * $Frames) -or
             $case.rowBatchFlushes -ne ([int]$report.rowBatching * $Frames)) { throw "Incomplete workload $key." }

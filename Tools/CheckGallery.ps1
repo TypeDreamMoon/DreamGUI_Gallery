@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)][string]$Executable,
     [int]$Width = 1920,
     [int]$Height = 1080,
-    [ValidateSet('Mesh','Instanced')][string]$Renderer = 'Mesh',
+    [ValidateSet('Mesh','Instanced','Gpu')][string]$Renderer = 'Mesh',
     [switch]$Movie
 )
 
@@ -40,6 +40,10 @@ $pass = @($lines | Where-Object { $_ -match 'GALLERY TOUR PASS shots=3 movie=\d+
 if ($pass.Count -ne 1 -or !($lines -match 'GALLERY PASS cases=10 ')) { throw "Missing comparison or interaction results in $log" }
 if ($Renderer -ne 'Mesh') {
     $rectChecks = @($lines | Where-Object { $_ -match "GALLERY RECT path=$Renderer instances=([\d.]+)" -and [double]$Matches[1] -ge 10000 })
+    if ($Renderer -eq 'Gpu') {
+        $drawn = @($rectChecks | Where-Object { $_ -match 'animated=([\d.]+)' -and [double]$Matches[1] -ge 10000 })
+        if ($drawn.Count -ne 10) { throw "Only $($drawn.Count) cases drew the full GPU animation. See $log" }
+    }
     if ($rectChecks.Count -ne 10) { throw "Expected ten hardware draws of the complete wall. See $log" }
 }
 $source = ($pass[0] -split ' dir=',2)[1].Trim()

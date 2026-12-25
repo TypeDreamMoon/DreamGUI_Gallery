@@ -25,7 +25,7 @@ pwsh -NoProfile -File .\Tools\BuildGallery.ps1 -Engine 'D:\UE_5.8'
 
 ### 依赖和发布
 
-插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 `b8a856cbf79420efcf884b88726a14bb68a53565`。公开 Gallery 前应先确认该提交可从插件远端获取。仅上传父仓不会上传子模块对象。新示例依赖新增的矩形实例化、动画时钟和射线计数接口，旧版插件缺少这些接口。
+插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 `4b1236e2a78878bfb382da74571b2a96489057cf`。公开 Gallery 前应先确认该提交可从插件远端获取。仅上传父仓不会上传子模块对象。新示例依赖新增的矩形实例化、动画时钟和射线计数接口，旧版插件缺少这些接口。
 
 ## 第一张地图
 

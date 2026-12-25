@@ -84,6 +84,8 @@ $paths = @{ Engine=$env:DREAMGUI_ENGINE; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT
 
 预演的 Issues 仅检查包名、内嵌数据、Quest 开关和 OpenXR 启用状态。正式构建依次执行完整 Win64 Editor、Android arm64 Development、对应地图的 BuildCookRun，归档至 `Artifacts/Mobile-<配置>-<批次>/Android_<格式>/`。脚本核对签名、包名、启动 Activity、原生库和内嵌资源。Quest 另调用插件的 `Tools/Tests/Test-DreamGUIQuestPackage.ps1` 核对 OpenXR 加载器和清单。保存输出的 SHA-256、Activity 和实际插件版本。文件检查无法确定真机运行情况。
 
+如果 Cook 的平台探测遇到其他工程占用 UBT，UE 可能只列出 Windows 目标。脚本仅在退出码为 25 且本次 `AutoSDKInfo.txt` 明确记录 `ConflictingInstance` 时等待 UBT，重新验证 Android SDK，再重试一次 Cook。其他错误仍按原始失败处理。
+
 ## 真机采样
 
 仅在目标设备已获授权时安装刚验证的对应 APK，确认包名和版本。若需要保留设备上已有的同名测试包，先停止安装。用当前进程的 `ANDROID_SERIAL` 选定设备，避免把设备标识写入工程、脚本或报告。确认应用已关闭，以便获得全新的进程和启动日志。下例中的 `-Activity` 可按 APK 检查结果覆盖，`-Adb` 可指定 SDK 的 adb.exe。

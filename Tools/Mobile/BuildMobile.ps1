@@ -42,6 +42,13 @@ foreach ($line in $ini) {
         $android[$Matches[1]] = $Matches[2]
     }
 }
+function Test-GallerySdkProbeConflict([int]$ExitCode, [string]$ProbeLog, [datetime]$LaunchUtc) {
+    # The cooker's SDK probe uses a separate UBT process, without the build's -WaitMutex.
+    if ($ExitCode -ne 25 -or !(Test-Path -LiteralPath $ProbeLog -PathType Leaf)) { return $false }
+    if ((Get-Item -LiteralPath $ProbeLog).LastWriteTimeUtc -lt $LaunchUtc) { return $false }
+    return [bool](Get-Content -LiteralPath $ProbeLog -Encoding utf8 -Tail 30 |
+        Where-Object { $_ -match 'Result: Failed \(ConflictingInstance\)\s*$' })
+}
 $issues = [Collections.Generic.List[string]]::new()
 if ($android['PackageName'] -cne $app) { $issues.Add("Set PackageName=$app") }
 if ($android['bPackageDataInsideApk'] -ne 'True') { $issues.Add('Set bPackageDataInsideApk=True') }
@@ -96,8 +103,18 @@ try {
     & $buildTool @gameArgs
     $code = $LASTEXITCODE
     if ($code -ne 0) { throw "Android build failed ($code)." }
+    $cookLaunch = [datetime]::UtcNow
     & $uat @uatArgs
     $code = $LASTEXITCODE
+    $probeLog = Join-Path $root 'Saved\Logs\AutoSDKInfo.txt'
+    if (Test-GallerySdkProbeConflict $code $probeLog $cookLaunch) {
+        Write-Host 'SDK detection overlapped a different build. Waiting for UBT and retrying the cook once.'
+        & $buildTool '-Mode=ValidatePlatforms' '-Platforms=Android' '-OutputSDKs' "-Project=$project" '-WaitMutex' "-Log=$scratch\ValidateAndroid.log"
+        $code = $LASTEXITCODE
+        if ($code -ne 0) { throw "Android SDK validation failed ($code)." }
+        & $uat @uatArgs
+        $code = $LASTEXITCODE
+    }
     if ($code -ne 0) { throw "Android packaging failed ($code)." }
 
     $apk = Get-Item -LiteralPath (Join-Path $archive "Android_$flavor\$target-arm64.apk")

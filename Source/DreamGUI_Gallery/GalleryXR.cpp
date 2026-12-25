@@ -3,6 +3,9 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Core/Components/DreamText.h"
+#include "Core/Components/DreamRectAnimation.h"
+#include "Event/DreamPointerEventData.h"
+#include "Interaction/UIButton.h"
 #include "Core/Components/DreamWidget.h"
 #include "Core/DreamUserWidget.h"
 #include "DreamXRPointerComponent.h"
@@ -14,6 +17,26 @@
 #include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGalleryXR, Log, All);
+
+void FGallerySession::LogSpatialClick(int32 Index) const
+{
+	const UUIButton* Button = Tiles[Index].Widget->GetComponent<UUIButton>();
+	const UDreamPointerEventData* Event = Button ? Button->GetClickEventData() : nullptr;
+	const TCHAR* Source = TEXT("OTHER");
+	if (Event)
+	{
+		const TCHAR* Names[] = { TEXT("LEFT"), TEXT("RIGHT"), TEXT("GAZE") };
+		for (int32 I = 0; I < 3; ++I)
+		{
+			if (SpatialRays[I].IsValid() && SpatialRays[I]->GetXRPointerID() == Event->PointerID)
+			{
+				Source = Names[I];
+				break;
+			}
+		}
+	}
+	UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR click source=%s index=%d count=%d"), Source, Index, Clicks);
+}
 
 bool FGallerySession::StartSpatial()
 {
@@ -96,18 +119,24 @@ void FGallerySession::TickSpatial()
 		}
 		bFieldBuilt = true;
 		bRepaint = true;
-		SpatialStart = SpatialReport = FPlatformTime::Seconds();
+		PreviousTick = SpatialStart = SpatialReport = FPlatformTime::Seconds();
+		HudStats = DreamUIRenderStats::TakeSnapshot(false);
 		LastBuildMs = (SpatialStart - SpatialBuildStart) * 1000.;
 		UE_LOG(LogGalleryXR, Display, TEXT("Field space=%s buttons=%d canvases=%d buildMs=%.3f"), GalleryTiming::Name(Space), Tiles.Num(), CanvasCount(), LastBuildMs);
 		UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR ready wall=%d preview=%d renderer=%s"), Tiles.Num(), int32(bSpatialPreview), RendererName());
 		if (SpatialStatus.IsValid()) SpatialStatus->SetText(FText::FromString(TEXT("DreamGUI    /    10,000 Buttons")));
 		return;
 	}
-	++SpatialFrames;
 	if (PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_A_Click) || PC->WasInputKeyJustPressed(EKeys::SpaceBar))
 	{
 		if (Motion == EGalleryMotion::Still) SelectMotion(EGalleryMotion::Wave);
 		else bPaused = !bPaused;
+		// A partial interval straddling a mode switch must not pollute either group.
+		PreviousTick = SpatialReport = FPlatformTime::Seconds();
+		LiveFrames.Reset();
+		HudStats = DreamUIRenderStats::TakeSnapshot(false);
+		UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR changed motion=%s paused=%d"), GalleryTiming::Name(Motion), int32(bPaused));
+		return;
 	}
 	for (int32 I = 0; I < 2; ++I)
 	{
@@ -120,17 +149,26 @@ void FGallerySession::TickSpatial()
 	}
 
 	const double Now = FPlatformTime::Seconds();
+	LiveFrames.Add(FGalleryFrame::Read((Now - PreviousTick) * 1000., LastUpdateMs));
+	PreviousTick = Now;
 	if (Now - SpatialReport >= 2.)
 	{
-		const double Ms = 1000. * (Now - SpatialReport) / double(SpatialFrames);
+		const auto EndStats = DreamUIRenderStats::TakeSnapshot(false);
+		LastLive.Calculate(LiveFrames, HudStats, EndStats);
+		HudStats = EndStats;
+		const double Ms = LastLive.FrameMs;
 		if (!SpatialFaces && bSpatialAnchored) SpatialFaces = VerifyDrawnFaces();
 		const TCHAR* State = bSpatialPreview ? TEXT("PREVIEW") : Stereo && Tracked ? TEXT("STEREO") : TEXT("WAITING");
 		if (SpatialStatus.IsValid()) SpatialStatus->SetText(FText::FromString(FString::Printf(
 			TEXT("DreamGUI    /    10,000 Buttons      %s      %s      %.2f ms      %d %s"),
 			State, bPaused ? TEXT("Paused") : GalleryTiming::Name(Motion), Ms, Clicks, Clicks == 1 ? TEXT("click") : TEXT("clicks"))));
-		UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR stereo=%d tracked=%d preview=%d faces=%d frames=%d mean=%.3f clicks=%d motion=%s"),
-			int32(Stereo), int32(Tracked), int32(bSpatialPreview), SpatialFaces, SpatialFrames, Ms, Clicks, GalleryTiming::Name(Motion));
-		SpatialFrames = 0;
+		const int32 GPU = Animation ? Animation->GetGpuCount() : 0;
+		const int32 CPU = Animation ? Animation->GetCpuCount() : Tiles.Num();
+		UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR stereo=%d tracked=%d preview=%d faces=%d frames=%d mean=%.3f clicks=%d motion=%s paused=%d renderer=%s gpu=%d cpu=%d animated=%.2f uploads=%.2f p95=%.3f max=%.3f paint=%.3f manager=%.3f"),
+			int32(Stereo), int32(Tracked), int32(bSpatialPreview), SpatialFaces, LiveFrames.Num(), Ms, Clicks, GalleryTiming::Name(Motion),
+			int32(bPaused), RendererName(), GPU, CPU, LastLive.GpuAnimated, LastLive.InstanceKiB * 1024.,
+			LastLive.P95, LastLive.Worst, LastLive.Animation, LastLive.ManagerTick);
+		LiveFrames.Reset();
 		SpatialReport = Now;
 	}
 	// A preview is a desktop regression check. Never infer headset tracking from a synthetic ray.

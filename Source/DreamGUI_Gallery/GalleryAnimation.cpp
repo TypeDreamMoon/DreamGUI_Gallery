@@ -93,6 +93,7 @@ void FGallerySession::Click(int32 Index)
 	LastHit = Index;
 	if (Running()) { ++CheckClicks; return; }
 	++Clicks;
+	if (bSpatial) LogSpatialClick(Index);
 	Ripple = GalleryLayout::At(Index);
 	RippleAge = 0;
 	NextHud = 0;

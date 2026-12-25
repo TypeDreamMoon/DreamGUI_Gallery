@@ -121,7 +121,6 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	bool bSpatialAnchored = false;
 	bool bSpatialShot = false;
 	bool SpatialPressed[2] = {};
-	int32 SpatialFrames = 0;
 	int32 SpatialWarmup = 0;
 	int32 SpatialFaces = 0;
 	double SpatialBuildStart = 0;
@@ -129,6 +128,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	double SpatialReport = 0;
 	TWeakObjectPtr<UDreamXRPointerComponent> SpatialRays[3];
 	TWeakObjectPtr<UDreamText> SpatialStatus;
+	void LogSpatialClick(int32 Index) const;
 	bool StartSpatial();
 	void TickSpatial();
 

@@ -133,52 +133,88 @@ void FGalleryShowcase::Cover(int32 Index, UDreamWidget* Art)
 	}
 }
 
-void FGalleryShowcase::HarborSpotlight()
+void FGalleryShowcase::Spotlights()
 {
 	using namespace GalleryInk;
-	const auto Kind=EGalleryPage::Harbor;
-	const auto Theme=Accent(Kind);
-	auto* Banner=Box(72,131,1776,137,Surface,22);
-	Border(Banner,Edge,1.6f);
-	auto* E=Hit(Banner,[this,Kind]() { Go(Kind); }, false);
 	const TWeakPtr<FGalleryShowcase> Weak=AsShared();
 	const uint32 Token=Epoch;
-	E->GetOnPointerEnterEvent().AddLambda([Weak,Token](UDreamPointerEventData*)
+	for (const auto Kind : {EGalleryPage::Studio,EGalleryPage::Harbor})
 	{
-		if (auto Show=Weak.Pin(); Show && Show->Epoch==Token) { Show->HoverCard=6; Show->KeyCard=-1; }
-	});
-	E->GetOnPointerExitEvent().AddLambda([Weak,Token](UDreamPointerEventData*)
-	{
-		if (auto Show=Weak.Pin(); Show && Show->Epoch==Token && Show->HoverCard==6) Show->HoverCard=-1;
-	});
-	auto* Art=Box(84,142,412,115,Well,13);
-	Ramp(Art,FColor(44,108,173),FColor(253,163,99),148);
-	Dot(404,186,33,Sand);
-	Box(85,215,410,39,FColor(31,125,151),11);
-	Box(85,212,410,12,FColor(31,125,151));
-	for (int32 I=0; I<21; ++I) Box(97+I*18,222+(I*17)%26,10+(I*7)%12,2,Alpha(Paper,94),1);
-	Box(184,205,139,29,FColor(33,55,83),14);
-	Box(197,199,119,15,FColor(85,151,91),8);
-	Box(229,165,24,39,Paper);
-	Box(229,177,24,12,FColor(241,77,52));
-	Box(223,163,36,6,Night,2);
-	Box(231,151,20,12,Sand);
-	Box(226,146,30,6,Peach,3);
-	auto* Shine=Box(251,155,100,3,Alpha(Sand,178),1);
-	Box(101,153,61,36,Alpha(Night,210),9);
-	Text(101,171,61,21,TEXT("07"),Theme,true,HAlign::Center);
-	Text(531,180,373,33,Title(Kind),Paper,true);
-	Text(532,224,896,22,Subtitle(Kind),Muted);
-	Box(1553,167,260,66,Theme,14);
-	Text(1553,200,260,24,L(TEXT("Enter 3D scene   >"),TEXT("进入 3D 场景   >")),Night,true,HAlign::Center);
-	Animate.Add([this, Banner, Shine, Theme](double)
-	{
-		const bool bHot=(KeyCard>=0 ? KeyCard : HoverCard)==6;
-		Banner->SetBorderColor(bHot ? Theme : Edge);
-		Banner->SetBodyColor(bHot ? Mix(Surface,Theme,.1) : Surface);
-		Shine->GetWidget()->SetSizeDelta({18.+99.*FMath::Abs(FMath::Sin(Age*.89)),3});
-		Place(Shine->GetWidget(),251,155);
-	});
+		const bool bCar=Kind==EGalleryPage::Studio;
+		const double X=bCar?72.:1078., W=bCar?982.:770.;
+		const int32 Index=int32(Kind)-1;
+		const auto Theme=Accent(Kind);
+		auto* Banner=Box(X,131,W,137,Surface,22);
+		Border(Banner,Edge,1.6f);
+		auto* E=Hit(Banner,[this,Kind]() { Go(Kind); },false);
+		E->GetOnPointerEnterEvent().AddLambda([Weak,Token,Index](UDreamPointerEventData*)
+		{
+			if (auto Show=Weak.Pin(); Show && Show->Epoch==Token) { Show->HoverCard=Index; Show->KeyCard=-1; }
+		});
+		E->GetOnPointerExitEvent().AddLambda([Weak,Token,Index](UDreamPointerEventData*)
+		{
+			if (auto Show=Weak.Pin(); Show && Show->Epoch==Token && Show->HoverCard==Index) Show->HoverCard=-1;
+		});
+		auto* Panel=Banner->GetWidget();
+		auto* Art=Box(11,11,bCar?326:218,115,Well,13,Panel)->GetWidget();
+		auto* Background=CastChecked<UDreamRectBlock>(Art->GetVisual());
+		if (bCar)
+		{
+			Ramp(Background,FColor(25,40,69),FColor(101,55,64),134);
+			for (int32 I=0; I<6; ++I)
+				Line(85.+I*33,14,100.+I*33,38,2.1f,Alpha(Paper,40),Art);
+			Box(31,95,267,5,Alpha(Night,177),3,Art);
+			Box(89,39,142,39,Peach,19,Art);
+			Box(95,43,131,34,Night,17,Art);
+			Box(148,41,7,25,Peach,2,Art)->GetWidget()->SetRenderTransformAngle(17);
+			Box(37,60,247,26,Peach,12,Art);
+			Box(199,54,86,19,Peach,7,Art);
+			Box(49,65,32,4,Paper,2,Art);
+			Box(244,59,40,5,Pink,2,Art);
+			for (double CX : {87.,234.})
+			{
+				Dot(CX,83,18,Night,Art);
+				Ring(CX,83,11,3,Muted,Art);
+				Dot(CX,83,4,Paper,Art);
+			}
+			auto* Shine=Box(102,65,51,3,Paper,1,Art)->GetWidget();
+			Animate.Add([this,Shine](double) { Move(Shine,160.+44.*FMath::Sin(Age*1.81),67.); });
+		}
+		else
+		{
+			Ramp(Background,FColor(44,108,173),FColor(253,163,99),148);
+			Dot(161,46,32,Sand,Art);
+			Box(1,74,216,40,FColor(31,125,151),11,Art);
+			Box(1,71,216,12,FColor(31,125,151),0,Art);
+			for (int32 I=0; I<11; ++I) Box(8+I*18,81+(I*17)%26,10+(I*7)%12,2,Alpha(Paper,94),1,Art);
+			Box(47,66,87,27,FColor(33,55,83),13,Art);
+			Box(55,60,71,13,FColor(85,151,91),8,Art);
+			Box(78,26,24,39,Paper,0,Art);
+			Box(78,38,24,12,FColor(241,77,52),0,Art);
+			Box(72,23,36,6,Night,2,Art);
+			Box(80,12,20,12,Sand,0,Art);
+			Box(75,7,30,6,Peach,3,Art);
+			auto* Shine=Box(101,16,47,3,Alpha(Sand,178),1,Art);
+			Animate.Add([this,Shine](double)
+			{
+				Shine->GetWidget()->SetSizeDelta({18.+75.*FMath::Abs(FMath::Sin(Age*.89)),3});
+				Place(Shine->GetWidget(),101,16);
+			});
+		}
+		Box(10,10,49,31,Alpha(Night,216),8,Art);
+		Text(10,25,49,18,bCar?TEXT("08"):TEXT("07"),Theme,true,HAlign::Center,Art);
+		const double Left=bCar?364.:255.;
+		Text(Left,49,315,32,Title(Kind),Paper,true,HAlign::Left,Panel);
+		Text(Left,94,416,21,bCar?Subtitle(Kind):L(TEXT("Orbit the island and set sail"),TEXT("环绕海岛，操控灯塔与帆船")),Muted,false,HAlign::Left,Panel);
+		Box(W-175,37,149,64,Theme,14,Panel);
+		Text(W-175,69,149,22,L(TEXT("View 3D  >"),TEXT("进入 3D  >")),Night,true,HAlign::Center,Panel);
+		Animate.Add([this,Index,Banner,Theme](double)
+		{
+			const bool bHot=(KeyCard>=0?KeyCard:HoverCard)==Index;
+			Banner->SetBorderColor(bHot?Theme:Edge);
+			Banner->SetBodyColor(bHot?Mix(Surface,Theme,.1):Surface);
+		});
+	}
 }
 
 void FGalleryShowcase::Home()
@@ -186,7 +222,7 @@ void FGalleryShowcase::Home()
 	using namespace GalleryInk;
 	const TWeakPtr<FGalleryShowcase> Weak = AsShared();
 	const uint32 Token = Epoch;
-	HarborSpotlight();
+	Spotlights();
 	for (int32 I = 0; I < 6; ++I)
 	{
 		const auto Kind = EGalleryPage(I+1);

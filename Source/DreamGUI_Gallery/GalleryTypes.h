@@ -13,7 +13,8 @@ enum class EGalleryPage : uint8
 	Signals UMETA(DisplayName = "04 - Signal atlas"),
 	Type UMETA(DisplayName = "05 - Type studio"),
 	Cargo UMETA(DisplayName = "06 - Cargo bay"),
-	Harbor UMETA(DisplayName = "07 - Beacon Bay (3D)")
+	Harbor UMETA(DisplayName = "07 - Beacon Bay (3D)"),
+	Studio UMETA(DisplayName = "08 - Automobile showroom")
 };
 
 UENUM(BlueprintType)

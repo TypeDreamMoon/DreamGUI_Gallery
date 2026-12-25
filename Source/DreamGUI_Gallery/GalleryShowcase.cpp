@@ -15,8 +15,9 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 {
 	bTest = FParse::Param(Args, TEXT("GalleryExhibitTest")) && !GIsEditor;
 	bHarborTest = FParse::Param(Args, TEXT("GalleryHarborTest")) && !GIsEditor && !bTest;
-	if (bTest || bHarborTest) S.bExit = true;
-	bReel = bTest && FParse::Param(Args, TEXT("GalleryExhibitMovie"));
+	bStudioTest = FParse::Param(Args,TEXT("GalleryStudioTest")) && !GIsEditor && !bTest && !bHarborTest;
+	if (bTest || bHarborTest || bStudioTest) S.bExit = true;
+	bReel = (bTest && FParse::Param(Args, TEXT("GalleryExhibitMovie"))) || (bStudioTest && FParse::Param(Args, TEXT("GalleryStudioMovie")));
 	bChinese = FInternationalization::Get().GetCurrentLanguage()->GetTwoLetterISOLanguageName() == TEXT("zh");
 	FString Language;
 	if (FParse::Value(Args, TEXT("GalleryLanguage="), Language))
@@ -34,13 +35,14 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 	if (bDirect)
 	{
 		const TCHAR* Names[] = { TEXT("home"), TEXT("buttons"), TEXT("flight"), TEXT("motion"),
-			TEXT("signals"), TEXT("type"), TEXT("cargo"), TEXT("harbor") };
+			TEXT("signals"), TEXT("type"), TEXT("cargo"), TEXT("harbor"), TEXT("studio") };
+		if (Open.Equals(TEXT("car"),ESearchCase::IgnoreCase) || Open.Equals(TEXT("showroom"),ESearchCase::IgnoreCase)) Open = TEXT("studio");
 		int32 Found = INDEX_NONE;
 		for (int32 I=0; I<UE_ARRAY_COUNT(Names); ++I)
 			if (Open.Equals(Names[I], ESearchCase::IgnoreCase) || Open == FString::FromInt(I)) Found = I;
 		if (Found == INDEX_NONE)
 		{
-			S.Failure(TEXT("GalleryExhibit must be home, buttons, flight, motion, signals, type, cargo or harbor"));
+			S.Failure(TEXT("GalleryExhibit must be home, buttons, flight, motion, signals, type, cargo, harbor or studio"));
 			return false;
 		}
 		Requested = EGalleryPage(Found);
@@ -50,13 +52,18 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 	{
 		Requested = EGalleryPage::Buttons;
 	}
-	Mount((bTest || bHarborTest) ? EGalleryPage::Home : Requested);
+	Mount((bTest || bHarborTest || bStudioTest) ? EGalleryPage::Home : Requested);
 	return S.Error.IsEmpty();
 }
 
-void FGalleryShowcase::Release()
+void FGalleryShowcase::Release(bool bKeepStudio)
 {
 	++Epoch;
+	if (Studio)
+	{
+		if (bKeepStudio) Studio->ClearUI();
+		else { Studio->Release(); Studio.Reset(); }
+	}
 	if (Harbor)
 	{
 		Harbor->Release();
@@ -93,7 +100,7 @@ void FGalleryShowcase::Release()
 void FGalleryShowcase::Shutdown()
 {
 	Release();
-	if ((bTest || bHarborTest) && S.Input.IsValid())
+	if ((bTest || bHarborTest || bStudioTest) && S.Input.IsValid())
 	{
 		for (const int32 Id : { 7367, 7368 })
 			if (S.Input->FindPointerEventData(Id)) S.Input->RetirePointer(Id);
@@ -115,6 +122,7 @@ void FGalleryShowcase::ResetPage()
 	case EGalleryPage::Type: Print = {}; break;
 	case EGalleryPage::Cargo: Cargo = {}; break;
 	case EGalleryPage::Harbor: Bay = {}; break;
+	case EGalleryPage::Studio: Car = {}; break;
 	default: return;
 	}
 	bRebuild = true;
@@ -129,7 +137,7 @@ void FGalleryShowcase::Mount(EGalleryPage Destination)
 		S.DropField();
 		if (S.Space == EGallerySpace::Split && GEngine && !GIsEditor) GEngine->ForceGarbageCollection(true);
 	}
-	Release();
+	Release(!bChange && Page == EGalleryPage::Studio);
 	if (bChange) Age = 0.;
 	Next.Reset();
 	bRebuild = false;
@@ -155,6 +163,7 @@ void FGalleryShowcase::Mount(EGalleryPage Destination)
 	StrongFont = S.Bold;
 	HanFont = LoadObject<UDreamUIFontData_BaseObject>(nullptr, TEXT("/DreamGUI/DefaultFont_DistanceField_CJK.DefaultFont_DistanceField_CJK"));
 	if (!HanFont.IsValid()) bChinese = false;
+	const bool bScene = Page == EGalleryPage::Harbor || Page == EGalleryPage::Studio;
 	// Screen-space scenery must leave a real opening for the projected world panel.
 	if (Page == EGalleryPage::Signals)
 	{
@@ -165,8 +174,8 @@ void FGalleryShowcase::Mount(EGalleryPage Destination)
 	}
 	// Extend the backdrop into the unused area of a 4:3 or ultrawide
 	// viewport while preserving the exact 1920x1080 input transform.
-	else if (Page != EGalleryPage::Harbor) Box(-960, -540, 3840, 2160, GalleryInk::Night);
-	if (Page != EGalleryPage::Harbor) Header();
+	else if (!bScene) Box(-960, -540, 3840, 2160, GalleryInk::Night);
+	if (!bScene) Header();
 	switch (Page)
 	{
 	case EGalleryPage::Home: if (bHelp) Help(); else Home(); break;
@@ -176,9 +185,10 @@ void FGalleryShowcase::Mount(EGalleryPage Destination)
 	case EGalleryPage::Type: TypeLab(); break;
 	case EGalleryPage::Cargo: CargoBay(); break;
 	case EGalleryPage::Harbor: HarborBay(); break;
+	case EGalleryPage::Studio: Showroom(); break;
 	default: break;
 	}
-	if (Page != EGalleryPage::Harbor) Footer();
+	if (!bScene) Footer();
 	RegisterDreamWidgetHierarchy(Root);
 	for (auto& Add : AfterRegister) Add();
 	AfterRegister.Reset();
@@ -197,18 +207,19 @@ void FGalleryShowcase::NavKeys()
 		if (Page != EGalleryPage::Home || bHelp) { bHelp = false; Go(EGalleryPage::Home); }
 		return;
 	}
-	constexpr int32 Count = int32(EGalleryPage::Harbor);
-	if (KeyDown(EKeys::PageUp) || KeyDown(EKeys::Gamepad_LeftShoulder)) { bHelp = false; Go(Page == EGalleryPage::Home ? EGalleryPage::Harbor : EGalleryPage((int32(Page) + Count-2) % Count + 1)); return; }
+	constexpr int32 Count = int32(EGalleryPage::Studio);
+	if (KeyDown(EKeys::PageUp) || KeyDown(EKeys::Gamepad_LeftShoulder)) { bHelp = false; Go(Page == EGalleryPage::Home ? EGalleryPage::Studio : EGalleryPage((int32(Page) + Count-2) % Count + 1)); return; }
 	if (KeyDown(EKeys::PageDown) || KeyDown(EKeys::Gamepad_RightShoulder)) { bHelp = false; Go(EGalleryPage(int32(Page) % Count + 1)); return; }
 	if (Page == EGalleryPage::Buttons) return;
 	if (KeyDown(EKeys::R)) ResetPage();
-	if (KeyDown(EKeys::D)) { bInspect = !bInspect; Bay.bPhoto = false; bRebuild = true; }
+	if (KeyDown(EKeys::D)) { bInspect = !bInspect; Bay.bPhoto = Car.bPhoto = false; bRebuild = true; }
+	if (Page == EGalleryPage::Studio && KeyDown(EKeys::H)) { Car.bPhoto = !Car.bPhoto; bRebuild = true; }
 	if (Page == EGalleryPage::Harbor && KeyDown(EKeys::H)) { Bay.bPhoto = !Bay.bPhoto; bRebuild = true; }
 	if (Page == EGalleryPage::Motion && KeyDown(EKeys::SpaceBar)) Motion.bPlaying = !Motion.bPlaying;
 	if (Page == EGalleryPage::Signals && KeyDown(EKeys::SpaceBar)) Signals.bLive = !Signals.bLive;
 	if (Page == EGalleryPage::Home)
 	{
-		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven };
+		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight };
 		for (int32 I=0; I<Count; ++I)
 		{
 			if (KeyDown(Keys[I])) { bHelp = false; Go(EGalleryPage(I+1)); return; }
@@ -220,9 +231,13 @@ void FGalleryShowcase::NavKeys()
 		if (!bHelp && (bLeft || bRight || bUp || bDown))
 		{
 			if (KeyCard < 0) KeyCard = HoverCard >= 0 ? HoverCard : LastVisited-1;
-			if (KeyCard == 6) KeyCard = bUp ? 4 : 1;
-			else if (bUp) KeyCard = KeyCard < 3 ? 6 : KeyCard - 3;
-			else if (bDown) KeyCard = KeyCard >= 3 ? 6 : KeyCard + 3;
+			if (KeyCard >= 6)
+			{
+				if (bLeft || bRight) KeyCard = KeyCard == 7 ? 6 : 7;
+				else KeyCard = (bUp ? 3 : 0) + (KeyCard == 7 ? 0 : 2);
+			}
+			else if (bUp) KeyCard = KeyCard < 3 ? (KeyCard == 2 ? 6 : 7) : KeyCard - 3;
+			else if (bDown) KeyCard = KeyCard >= 3 ? (KeyCard == 5 ? 6 : 7) : KeyCard + 3;
 			else KeyCard = (KeyCard / 3)*3 + (KeyCard % 3 + (bLeft ? 2 : 1)) % 3;
 		}
 		if (KeyDown(EKeys::Enter) || KeyDown(EKeys::Gamepad_FaceButton_Bottom))
@@ -244,12 +259,13 @@ bool FGalleryShowcase::Tick(float Seconds)
 	}
 	NavKeys();
 	if (Next.IsSet() || bRebuild) Mount(Next.Get(Page));
-	const double Delta = (bTest || bHarborTest) ? (bReel ? 1./30. : 1./60.) : FMath::Clamp(double(Seconds), 0., .075);
+	const double Delta = (bTest || bHarborTest || bStudioTest) ? (bReel ? 1./30. : 1./60.) : FMath::Clamp(double(Seconds), 0., .075);
 	Age += Delta;
 	for (auto& Update : Animate) Update(Delta);
 	if (bInspect && Root) UpdateInspection(false);
 	if (bTest) TestTick();
 	if (bHarborTest) HarborTestTick();
+	if (bStudioTest) StudioTestTick();
 	return Page != EGalleryPage::Buttons;
 }
 
@@ -264,7 +280,7 @@ void FGalleryShowcase::Header()
 		Button(1267, 32, 194, 57, L(TEXT("Surprise me"), TEXT("随机体验")), [this]()
 		{
 			bHelp = false;
-			Go(EGalleryPage((LastVisited + FMath::RandRange(0, int32(EGalleryPage::Harbor)-2)) % int32(EGalleryPage::Harbor) + 1));
+			Go(EGalleryPage((LastVisited + FMath::RandRange(0, int32(EGalleryPage::Studio)-2)) % int32(EGalleryPage::Studio) + 1));
 		}, Chip, Mint, 21);
 		Button(1473, 32, 165, 57, bHelp ? L(TEXT("Back"), TEXT("返回")) : L(TEXT("Guide"), TEXT("操作说明")),
 			[this]() { bHelp = !bHelp; bRebuild = true; }, Chip, Paper, 21);
@@ -273,8 +289,8 @@ void FGalleryShowcase::Header()
 	{
 		Button(470, 32, 232, 57, L(TEXT("<    All exhibits    G"), TEXT("<    返回展厅    G")), [this]() { Go(EGalleryPage::Home); }, Chip, Mint, 21);
 		Button(1110, 32, 158, 57, L(TEXT("Reset    R"), TEXT("重置    R")), [this]() { ResetPage(); }, Chip, Paper, 21);
-		Button(1280, 32, 173, 57, L(TEXT("<    Previous"), TEXT("<    上一个")), [this]() { Go(EGalleryPage((int32(Page)+int32(EGalleryPage::Harbor)-2)%int32(EGalleryPage::Harbor) + 1)); }, Chip, Paper, 21);
-		Button(1465, 32, 173, 57, L(TEXT("Next    >"), TEXT("下一个    >")), [this]() { Go(EGalleryPage(int32(Page)%int32(EGalleryPage::Harbor) + 1)); }, Chip, Paper, 21);
+		Button(1280, 32, 173, 57, L(TEXT("<    Previous"), TEXT("<    上一个")), [this]() { Go(EGalleryPage((int32(Page)+int32(EGalleryPage::Studio)-2)%int32(EGalleryPage::Studio) + 1)); }, Chip, Paper, 21);
+		Button(1465, 32, 173, 57, L(TEXT("Next    >"), TEXT("下一个    >")), [this]() { Go(EGalleryPage(int32(Page)%int32(EGalleryPage::Studio) + 1)); }, Chip, Paper, 21);
 	}
 	if (!bMenu)
 		Button(814, 32, 264, 57, bInspect ? L(TEXT("Inspector on    D"), TEXT("检查器已开启    D")) : L(TEXT("Inspect UI    D"), TEXT("查看组件    D")),
@@ -317,10 +333,10 @@ void FGalleryShowcase::Footer()
 		return;
 	}
 	Text(102, 1036, 825, 20, Page == EGalleryPage::Home ?
-		L(TEXT("7 exhibits     /     Native DreamGUI controls"), TEXT("7 个展项    /    DreamGUI 原生控件")) :
+		L(TEXT("8 exhibits     /     Native DreamGUI controls"), TEXT("8 个展项    /    DreamGUI 原生控件")) :
 		L(TEXT("Settings are kept until you exit the gallery."), TEXT("离开展项后，本次运行中的设置会保留。")), Muted);
 	Text(893, 1036, 947, 20, Page == EGalleryPage::Home ?
-		L(TEXT("1 - 7    Open       /       Arrows    Select       /       Enter    Confirm"), TEXT("1 - 7    进入场景       /       方向键    选择       /       Enter    确认")) :
+		L(TEXT("1 - 8    Open       /       Arrows    Select       /       Enter    Confirm"), TEXT("1 - 8    进入场景       /       方向键    选择       /       Enter    确认")) :
 		L(TEXT("PgUp / PgDn    Switch       /       G    Gallery       /       R    Reset"), TEXT("PgUp / PgDn    切换场景       /       G    展厅       /       R    重置")), Muted, false, HAlign::Right);
 }
 
@@ -334,17 +350,18 @@ void FGalleryShowcase::Help()
 		L(TEXT("Click a world marker. Send a pulse to change one bar in the batch."), TEXT("点击世界信标，发送脉冲，观察批量绘制中单条能量的变化。")),
 		L(TEXT("Type in the field. Set the size, weight, alignment and colour."), TEXT("直接输入标题，调整字号、字重、对齐与配色。")),
 		L(TEXT("Drag to a slot, or tap any two slots. Drop outside to cancel."), TEXT("拖放或依次点按两个格子进行交换，拖出格子即可取消。")),
-		L(TEXT("Drag to orbit. Pick the light, mill or boat. N shifts to night."), TEXT("拖动环视，点击灯塔、风车或帆船。按 N 切换昼夜。"))
+		L(TEXT("Drag to orbit. Pick the light, mill or boat. N shifts to night."), TEXT("拖动环视，点击灯塔、风车或帆船。按 N 切换昼夜。")),
+		L(TEXT("Tap a paint chip. Drag to turn the car. O opens the doors."), TEXT("点色板换车漆，拖动旋转车身，按 O 打开车门。"))
 	};
 	for (int32 I=0; I<UE_ARRAY_COUNT(Tips); ++I)
 	{
-		const double Y = 210 + I*110;
+		const double Y = 204 + I*97;
 		const auto Kind = EGalleryPage(I+1);
-		auto* Row = Box(72, Y, 1776, 99, Surface, 17);
+		auto* Row = Box(72, Y, 1776, 90, Surface, 17);
 		Hit(Row, [this, Kind]() { bHelp = false; Go(Kind); });
-		Text(112, Y+52, 74, 25, FString::Printf(TEXT("%02d"), I+1), Accent(Kind), true);
-		Text(214, Y+52, 475, 30, Title(Kind), Paper, true);
-		Text(706, Y+52, 999, 24, Tips[I], Muted);
-		Text(1745, Y+52, 58, 32, TEXT(">"), Accent(Kind), true, HAlign::Right);
+		Text(112, Y+45, 74, 25, FString::Printf(TEXT("%02d"), I+1), Accent(Kind), true);
+		Text(214, Y+45, 475, 30, Title(Kind), Paper, true);
+		Text(706, Y+45, 999, 24, Tips[I], Muted);
+		Text(1745, Y+45, 58, 32, TEXT(">"), Accent(Kind), true, HAlign::Right);
 	}
 }

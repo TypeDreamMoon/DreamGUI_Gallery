@@ -85,7 +85,7 @@ void AGalleryButtonWall::EndPlay(const EEndPlayReason::Type Reason)
 
 void AGalleryButtonWall::ShowExhibit(EGalleryPage Destination)
 {
-	if (Destination > EGalleryPage::Harbor) return;
+	if (Destination > EGalleryPage::Studio) return;
 	if (!Session || !Session->bReady) { InitialExhibit = Destination; return; }
 	if (!Session->Showcase || Session->Running()) return;
 	Session->Showcase->bHelp = false;

@@ -20,6 +20,7 @@ void FGalleryShowcase::BeginInspection()
 		Widgets.Append(WorldNodes);
 	}
 	if (Harbor) Harbor->Collect(Widgets);
+	if (Studio) Studio->Collect(Widgets);
 	InspectedNodes = Widgets.Num();
 	InspectStart = FPlatformTime::Seconds();
 	InspectFrames = 0;

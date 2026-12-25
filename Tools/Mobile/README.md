@@ -26,6 +26,15 @@ $paths = @{ Engine='D:\UE_5.8'; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT; JavaHom
 
 以下手工设置只在使用单独的 DreamGUITestHost 构建三目标面板时需要。
 
+## 桌面先行验证
+
+```powershell
+& .\Tools\CheckSpatial.ps1 -Executable 'D:\Gallery\Windows\DreamGUI_Gallery.exe'
+& .\Tools\CheckSpatial.ps1 -Engine 'D:\UE_5.8' -MobilePreview
+```
+
+第一条用 Win64 打包版模拟摄像机凝视，第二条用同项目 Editor 的 D3D11 ES 3.1 预览验证 CPU 回退。两者都通过 `-NoHMD` 禁用真实头显。默认显式请求 GPU 时钟，分别检查 10,000 个 GPU 绑定和 10,000 个 CPU 绑定，再验证凝视点击和新截图。输出位于 `Saved/Spatial/<批次>/`。这是独立的功能检查，不能证明实际设备的帧率、立体图像、控制器跟踪或移动端图形驱动行为。
+
 ## 可选的独立 TestHost 配置
 
 1. 使用具备 Android 支持的已安装 UE 5.8，确认两个工程的插件源码分别对应本轮目标。关闭要构建的工程。准备 Android SDK、NDK 和 JDK。先前 Quest 构建使用 UE 5.8.4、Android SDK 36、NDK r28c、JDK 17。

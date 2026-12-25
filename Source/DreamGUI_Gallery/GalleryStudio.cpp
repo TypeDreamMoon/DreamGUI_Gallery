@@ -6,6 +6,7 @@
 #include "Event/DreamPointerEventData.h"
 #include "Event/DreamUIInputUser.h"
 #include "GameFramework/PlayerController.h"
+#include "Interaction/UIEventTrigger.h"
 
 void FGalleryShowcase::StudioInput(double Delta)
 {
@@ -134,8 +135,44 @@ void FGalleryShowcase::Showroom()
 			Halo->SetBorderColor(Car.Color==I?GalleryInk::Paper:FColor(45,60,75));
 		});
 	}
-	Box(25,246,306,1,Tile,0,Plate);
-	Text(27,280,293,21,L(TEXT("Clear coat"),TEXT("漆面质感")),Fog,true,HAlign::Left,Plate);
+	// The event's press plane is the actual tilted console, not a rectangle
+	// guessed from viewport pixels. Drags keep working beyond either end.
+	FDreamGradient Spectrum;
+	Spectrum.Angle=90.f;
+	for (int32 J=0; J<UE_ARRAY_COUNT(HueStops); ++J)
+		Spectrum.Stops.Add(FDreamGradientStop(float(J)/(UE_ARRAY_COUNT(HueStops)-1),HueStops[J]));
+	auto* Band=Box(28,239,300,16,Paper,8,Plate);
+	Band->SetBodyGradient(Spectrum);
+	Band->SetEnableBodyGradient(true);
+	auto* Knob=Dot(28,247,12,Paper,Plate);
+	Border(Knob,Paper,3.f);
+	auto* Zone=Box(24,226,308,42,FColor::Transparent,0,Plate);
+	auto* ColorInput=Hit(Zone,{},false);
+	Studio->HueBar=Zone->GetWidget();
+	const TWeakPtr<FGalleryShowcase> Weak=AsShared();
+	const uint32 Token=Epoch;
+	auto Tint=[Weak,Token](UDreamPointerEventData* Event)
+	{
+		auto Screen=Weak.Pin();
+		if (!Screen || !Screen->Studio || Screen->Epoch!=Token || !Event) return;
+		const double Local=Event->GetLocalPointInPlane().Y;
+		if (!FMath::IsFinite(Local)) return;
+		Screen->Car.Hue=FMath::Clamp(Local/300.+.5,0.,1.);
+		Screen->Car.Color=INDEX_NONE;
+	};
+	ColorInput->GetOnPointerDownEvent().AddLambda(Tint);
+	ColorInput->GetOnPointerBeginDragEvent().AddLambda(Tint);
+	ColorInput->GetOnPointerDragEvent().AddLambda(Tint);
+	ColorInput->GetOnPointerEndDragEvent().AddLambda(Tint);
+	Animate.Add([this,Knob](double)
+	{
+		auto* Handle=Knob->GetWidget();
+		Handle->SetShown(Car.Color==INDEX_NONE);
+		if (Car.Color!=INDEX_NONE) return;
+		Move(Handle,28.+Car.Hue*300.,247.);
+		Knob->SetBodyColor(Car.PaintColor());
+	});
+	Text(27,284,293,21,L(TEXT("Clear coat"),TEXT("漆面质感")),Fog,true,HAlign::Left,Plate);
 	auto Segment=[&](UDreamWidget* Parent,double X,double Y,double W,double H,const FString& Label,
 		TFunction<void()> Action,TFunction<bool()> Active)
 	{
@@ -173,6 +210,11 @@ void FGalleryShowcase::Showroom()
 		L(TEXT("Open"),TEXT("打开")),L(TEXT("Shut"),TEXT("关闭")));
 	Animate.Add([this,PaintName](double)
 	{
+		if (Car.Color==INDEX_NONE)
+		{
+			Write(PaintName,TEXT("#")+Car.PaintColor().ToHex().Left(6));
+			return;
+		}
 		const auto& Finish=GalleryStudio::Finishes[Car.Color];
 		Write(PaintName,L(Finish.English,Finish.Chinese));
 	});

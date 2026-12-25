@@ -10,6 +10,20 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogAutoStudio, Log, All);
 
+FColor FGalleryStudioState::PaintColor() const
+{
+	using namespace GalleryStudio;
+	if (Color!=INDEX_NONE) return Finishes[Color].Color;
+	constexpr int32 Last=UE_ARRAY_COUNT(HueStops)-1;
+	const double X=FMath::Clamp(Hue,0.,1.)*Last;
+	const int32 I=FMath::Min(FMath::FloorToInt(X),Last-1);
+	const auto& A=HueStops[I];
+	const auto& B=HueStops[I+1];
+	const double T=X-I;
+	auto Channel=[T](int32 From,int32 To){return uint8(FMath::RoundToInt(From+T*(To-From)));};
+	return FColor(Channel(A.R,B.R),Channel(A.G,B.G),Channel(A.B,B.B));
+}
+
 void FGalleryStudioState::Preset(double Target)
 {
 	bSpin=false;
@@ -127,7 +141,7 @@ void FGalleryStudioScene::Step(double Delta)
 			Pair[Side]->SetRelativeLocationAndRotation(H-Q.RotateVector(H),Q);
 	}
 	auto* Body=BodyMaterial.Get();
-	Body->SetVectorParameterValue(TEXT("Pigment"),FLinearColor::FromSRGBColor(Finishes[A.Color].Color));
+	Body->SetVectorParameterValue(TEXT("Pigment"),FLinearColor::FromSRGBColor(A.PaintColor()));
 	Body->SetScalarParameterValue(TEXT("Satin"),A.bSatin?1.f:0.f);
 	Body->SetScalarParameterValue(TEXT("Alloy"),A.bBronze?1.f:0.f);
 	Body->SetScalarParameterValue(TEXT("Lamps"),A.bLights?1.f:0.f);
@@ -174,7 +188,7 @@ void FGalleryStudioScene::ClearUI()
 	for (auto& Color : Swatches) Color=nullptr;
 	for (auto& Choice : Finish) Choice=nullptr;
 	for (auto& Camera : Angles) Camera=nullptr;
-	Lights=DoorSwitch=Wheels=Spin=nullptr;
+	Lights=DoorSwitch=Wheels=Spin=HueBar=nullptr;
 	Drag=INDEX_NONE;
 }
 

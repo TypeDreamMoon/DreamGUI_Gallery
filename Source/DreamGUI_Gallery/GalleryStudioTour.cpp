@@ -60,7 +60,7 @@ void FGalleryShowcase::StudioTestTick()
 		FAssetCompilingManager::Get().FinishAllCompilation();
 #endif
 	}
-	if (At==46 || At==61 || At==101 || At==132 || At==181 || At==208 || At==226 || At==301)
+	if (At==46 || At==61 || At==101 || At==132 || At==181 || At==208 || At==226 || At==301 || At==820 || At==862)
 	{
 		TArray<UDreamWidget*> Visible;
 		if (Root) UDreamWidget::CollectChildrenWidgets(Root,Visible,true);
@@ -123,8 +123,50 @@ void FGalleryShowcase::StudioTestTick()
 	Shot(592,TEXT("Rear.png"));
 	if (At==642) Check(Car.bSpin && Car.Angle>185.,TEXT("turntable advances"));
 	if (At==660) Check(!Car.bSpin,TEXT("stop rotation"));
-	Tap(667,Pixel(173,82));
-	if (At==682)
+	// Choose every finish through projected world hits. No synthetic state writes.
+	for (int32 J=0; J<8; ++J)
+	{
+		const int32 First=669+J*14;
+		if (Studio) Press(First,Studio->Swatches[J]);
+		if (At==First+9) Check(Car.Color==J && Car.PaintColor()==GalleryStudio::Finishes[J].Color,
+			TEXT("all paint chips"));
+	}
+	auto Drag=[&](int32 First,FVector A,FVector B,bool bTouch)
+	{
+		const int32 TestId=bTouch ? 7368 : Id;
+		if (At==First) S.Input->MovePointer(TestId,A);
+		if (At==First+1) S.Input->QueuePointerButton(TestId,A,true,EDreamUIMouseButtonType::Left,bTouch);
+		if (At>=First+2 && At<=First+14) S.Input->MovePointer(TestId,FMath::Lerp(A,B,(At-First-1)/13.));
+		if (At==First+15) S.Input->QueuePointerButton(TestId,B,false,EDreamUIMouseButtonType::Left,bTouch);
+		if (At==First+17 && bTouch) S.Input->RetirePointer(TestId);
+	};
+	if (At>=786 && At<=804 && Studio && Studio->HueBar)
+	{
+		FVector2D A,B;
+		const auto& M=Studio->HueBar->GetWorldTransform();
+		if (!S.Player->ProjectWorldLocationToScreen(M.TransformPosition({0,-113.,0}),A,false) ||
+			!S.Player->ProjectWorldLocationToScreen(M.TransformPosition({0,116.,0}),B,false))
+		{
+			Check(false,TEXT("project colour strip"));
+			return;
+		}
+		Drag(786,FVector(A,0.),FVector(B,0.),false);
+	}
+	if (At==809)
+	{
+		UE_LOG(LogStudioTour,Display,TEXT("STUDIO PICK hue=%.3f color=%s angle=%.2f"),Car.Hue,*Car.PaintColor().ToHex(),Car.Angle);
+		Check(Car.Color==INDEX_NONE && FMath::Abs(Car.Hue-.887)<.026,TEXT("drag colour picker on the tilted panel"));
+		Check(Car.Angle>184. && Car.Angle<205.,TEXT("paint drag does not rotate the vehicle"));
+	}
+	Drag(812,Pixel(385,548),Pixel(947,672),true);
+	if (At==840)
+	{
+		UE_LOG(LogStudioTour,Display,TEXT("STUDIO ORBIT yaw=%.2f pitch=%.2f"),Car.Angle,Car.Elevation);
+		Check(Car.Angle<85. && Car.Elevation>12.,TEXT("touch drag rotates the car and lifts the camera"));
+	}
+	Shot(871,TEXT("Custom.png"));
+	Tap(876,Pixel(173,82));
+	if (At==891)
 	{
 		Check(Page==EGalleryPage::Home && !Studio && S.Camera->GetActorLocation().IsNearlyZero() &&
 			S.Camera->GetCameraComponent()->FieldOfView==90.f,TEXT("restore the Gallery camera"));

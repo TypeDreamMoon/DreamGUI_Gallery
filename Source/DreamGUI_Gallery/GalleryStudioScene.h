@@ -10,6 +10,9 @@ struct FGallerySession;
 
 namespace GalleryStudio
 {
+	inline const FColor HueStops[]={
+		{249,38,54},{255,202,27},{116,240,44},{32,216,170},{29,161,255},{84,48,251},{218,40,248},{249,38,54}
+	};
 	struct FPaint
 	{
 		FColor Color;
@@ -31,6 +34,8 @@ namespace GalleryStudio
 struct FGalleryStudioState
 {
 	int32 Color = 0;
+	double Hue = 0.;
+	FColor PaintColor() const;
 	bool bSatin = false;
 	bool bBronze = false;
 	bool bLights = true;
@@ -73,6 +78,7 @@ struct FGalleryStudioScene
 	};
 	FPanel Wall, Paint, Controls;
 	UDreamWidget* Swatches[8] = {};
+	UDreamWidget* HueBar = nullptr;
 	UDreamWidget* Finish[2] = {};
 	UDreamWidget* Lights = nullptr;
 	UDreamWidget* DoorSwitch = nullptr;

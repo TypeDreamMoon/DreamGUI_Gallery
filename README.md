@@ -2,7 +2,7 @@
 
 面向 Unreal Engine 5.8 的可交互 UI 基准项目。第一张地图 **01 · 10,000 Buttons** 在相同分辨率、矩阵和动画轨迹下，对比屏幕 UI、共用世界画布和每按钮独立世界画布的开销。
 
-[六阶段实测](Docs/Performance.md) · [原始基线](Docs/Baseline.md) · [自动跑分](#重复测试) · [阶段报告](Tools/Stages/README.md) · [手机与 Quest](Tools/Mobile/README.md)
+[六阶段实测](Docs/Performance.md) · [Quest 3](Docs/Performance.md#quest-3-分区版实机结果) · [小米 14 Pro](Docs/Performance.md#小米-14-pro-实机) · [原始基线](Docs/Baseline.md) · [自动跑分](#重复测试) · [阶段报告](Tools/Stages/README.md) · [手机与 Quest](Tools/Mobile/README.md)
 
 ![10,000 个可交互按钮在共享时钟下播放波浪](Docs/GPU-Screen.png)
 

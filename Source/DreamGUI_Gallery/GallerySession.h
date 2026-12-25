@@ -62,7 +62,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	TArray<FColor> Palette;
 	EGalleryRenderer Renderer = EGalleryRenderer::Mesh;
 	TSharedPtr<FDreamRectAnimation> Animation;
-	bool BindAnimation();
+	bool BindAnimation(int32 First = 0);
 	bool PaintAnimation(float Clock, bool bPulse);
 	void CycleRenderer();
 	const TCHAR* RendererName() const;
@@ -124,6 +124,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	int32 SpatialFrames = 0;
 	int32 SpatialWarmup = 0;
 	int32 SpatialFaces = 0;
+	double SpatialBuildStart = 0;
 	double SpatialStart = 0;
 	double SpatialReport = 0;
 	TWeakObjectPtr<UDreamXRPointerComponent> SpatialRays[3];
@@ -174,7 +175,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	void SelectMotion(EGalleryMotion NewMotion);
 	void Resize(FIntPoint Pixels);
 	void DropField();
-	bool BuildField();
+	bool BuildField(int32 End = GalleryLayout::Count);
 	void Paint(double Delta);
 	void Click(int32 Index);
 	void Hover(int32 Index, bool bEnter);

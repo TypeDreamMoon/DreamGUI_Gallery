@@ -220,9 +220,12 @@ bool FGallerySession::Start(APlayerController* PC)
 	FIntPoint Size;
 	PC->GetViewportSize(Size.X, Size.Y);
 	Resize(Size);
-	BuildOverlay();
-	if (!Owner.Overlay) return false;
-	Owner.Overlay->SetShown(bHudVisible);
+	if (!bSpatial)
+	{
+		BuildOverlay();
+		if (!Owner.Overlay) return false;
+		Owner.Overlay->SetShown(bHudVisible);
+	}
 	SetupRowBatching();
 	if (!Manager.IsValid())
 	{
@@ -230,9 +233,10 @@ bool FGallerySession::Start(APlayerController* PC)
 		return false;
 	}
 	bReady = true;
+	// XR must be able to submit frames before the first allocation-heavy UI work.
+	if (bSpatial) return true;
 	if (bCommandLine) BeginComparison();
 	else SelectSpace(Space);
-	if (bSpatial && !StartSpatial()) return false;
 	UpdateOverlay(true);
 	return bFieldBuilt || Running();
 }
@@ -336,7 +340,7 @@ void FGallerySession::Shutdown()
 	if (Camera.IsValid()) Camera->Destroy();
 }
 
-bool FGallerySession::BuildField()
+bool FGallerySession::BuildField(int32 End)
 {
 	using namespace GalleryLayout;
 	TRACE_CPUPROFILER_EVENT_SCOPE(Gallery_BuildField);
@@ -352,13 +356,15 @@ bool FGallerySession::BuildField()
 		Canvas->SetBlendDepth(0.0f);
 		return UDreamUIBPLibrary::AttachWidgetToSceneComponent(Root, Owner.GetRootComponent()) ? Root : nullptr;
 	};
+	const int32 First = Tiles.Num();
+	if (End <= First || End > Count || (First && (!bSpatial || !Grid))) return false;
 	UDreamWidget* Parent = Screen;
-	if (Space == EGallerySpace::World)
+	if (Space == EGallerySpace::World && !First)
 	{
-		Parent = WorldRoot(TEXT("WorldField"), FVector2D(Width, Height));
+		Parent = WorldRoot(TEXT("WorldField"), FVector2D(Width, Height + (bSpatial ? 160. : 0.)));
 		if (!Parent) return false;
 	}
-	if (Space != EGallerySpace::Split)
+	if (!First && Space != EGallerySpace::Split)
 	{
 		Grid = NewObject<UDreamWidget>(Parent, NAME_None, RF_Transient);
 		Grid->SetDisplayName(TEXT("ButtonMatrix"));
@@ -366,13 +372,19 @@ bool FGallerySession::BuildField()
 		Grid->SetParentBeforeRegister(Parent);
 		Grid->SetAnchoredPosition(Space == EGallerySpace::Screen ? Centre() : FVector2D::ZeroVector);
 		if (Space == EGallerySpace::Screen) Owner.CanvasRoots.Add(Grid);
+		if (bSpatial)
+		{
+			Grid->SetShown(false);
+			RegisterDreamWidgetHierarchy(Grid);
+			if (!StartSpatial()) return false;
+		}
 	}
 	// Exactly one visual and one UIButton behaviour per cell. Only the canvas ownership changes.
 	Tiles.Reserve(Count);
 	if (Space == EGallerySpace::Split) Owner.CanvasRoots.Reserve(Count);
 	const FVector2D Size(9.1, 6.3);
 	const TWeakPtr<FGallerySession> Weak = AsShared();
-	for (int32 Index = 0; Index < Count; ++Index)
+	for (int32 Index = First; Index < End; ++Index)
 	{
 		const FVector2D Spot = At(Index);
 		const FString Name = FString::Printf(TEXT("B%05d"), Index + 1);
@@ -414,18 +426,23 @@ bool FGallerySession::BuildField()
 		const float Bias = .5f + .5f * FMath::Cos(2.9f * X + 1.5f * Y + .4f);
 		Tiles.Add({ Tile, Face, Phase, 17.f * FMath::Cos(2.1f * X - 1.7f * Y) + 32.f * Y, Bias });
 	}
-	if (Grid) RegisterDreamWidgetHierarchy(Grid);
+	if (Grid && !bSpatial) RegisterDreamWidgetHierarchy(Grid);
 	// Registration chooses the visual as the selectable's default transition target.
 	// This wall already owns hover, focus-independent tint and the ripple. A focus
 	// change after release must not overwrite the previous tile on a paused field.
-	for (const auto& Tile : Tiles)
+	for (int32 Index = First; Index < End; ++Index)
 	{
+		const auto& Tile = Tiles[Index];
+		if (bSpatial) RegisterDreamWidgetHierarchy(Tile.Widget);
 		UUIButton* Button = Tile.Widget->GetComponent<UUIButton>();
 		if (!Button) return false;
 		Button->SetTransitionTarget(nullptr);
 	}
 	if (Space == EGallerySpace::Screen && IsValid(Owner.Overlay)) Owner.Overlay->SetAsLastSibling();
-	return VerifyPopulation() == Count && BindAnimation();
+	if (!BindAnimation(First)) return false;
+	if (End < Count) return bSpatial;
+	if (bSpatial) Grid->SetShown(true);
+	return VerifyPopulation() == Count;
 }
 
 int32 FGallerySession::VerifyPopulation() const

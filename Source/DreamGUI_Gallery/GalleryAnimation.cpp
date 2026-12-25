@@ -27,14 +27,14 @@ namespace GalleryAnimation
 	}
 }
 
-bool FGallerySession::BindAnimation()
+bool FGallerySession::BindAnimation(int32 First)
 {
-	Animation.Reset();
+	if (!First) Animation.Reset();
 	if (Renderer != EGalleryRenderer::Gpu) return true;
 	if (Palette.IsEmpty()) GalleryAnimation::MakeRamp(Palette);
-	auto Group = MakeShared<FDreamRectAnimation>();
-	if (!Group->SetPalette(Palette)) return false;
-	for (int32 I = 0; I < Tiles.Num(); ++I)
+	auto Group = First ? Animation : MakeShared<FDreamRectAnimation>();
+	if (!Group || (!First && !Group->SetPalette(Palette))) return false;
+	for (int32 I = First; I < Tiles.Num(); ++I)
 	{
 		const FGalleryTile& Tile = Tiles[I];
 		// Re-entering from a CPU mode must not apply the last pose twice.
@@ -44,6 +44,7 @@ bool FGallerySession::BindAnimation()
 			return false;
 	}
 	Animation = Group;
+	if (Tiles.Num() < GalleryLayout::Count) return true;
 	UE_LOG(LogTemp, Display, TEXT("GALLERY CLOCK bound=%d cpu=%d"), Group->GetGpuCount(), Group->GetCpuCount());
 	Highlight(Hovered);
 	if (Pressed != Hovered) Highlight(Pressed);

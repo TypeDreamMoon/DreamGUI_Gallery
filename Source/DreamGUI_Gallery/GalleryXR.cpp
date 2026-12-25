@@ -17,9 +17,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogGalleryXR, Log, All);
 
 bool FGallerySession::StartSpatial()
 {
-	if (Space != EGallerySpace::World || !bFieldBuilt || Owner.CanvasRoots.Num() != 1 || !Camera.IsValid()) return false;
+	if (Space != EGallerySpace::World || Owner.CanvasRoots.Num() != 1 || !Camera.IsValid()) return false;
 	auto* Panel = Owner.CanvasRoots[0].Get();
-	Panel->SetSizeDelta(FVector2D(GalleryLayout::Width, GalleryLayout::Height + 160.));
 	auto Label = [&](float Y, float Size, const TCHAR* Caption)
 	{
 		auto* W = NewObject<UDreamWidget>(Panel, NAME_None, RF_Transient);
@@ -35,7 +34,7 @@ bool FGallerySession::StartSpatial()
 		RegisterDreamWidgetHierarchy(W);
 		return Text;
 	};
-	SpatialStatus = Label(493.f, 32.f, TEXT("DreamGUI    /    10,000 Buttons    /    Waiting for tracking"));
+	SpatialStatus = Label(493.f, 32.f, TEXT("DreamGUI    /    Building the button wall"));
 	Label(-493.f, 26.f, TEXT("A    Play / Pause       B    Recenter       Trigger    Ripple       Look for 1 second to click"));
 	for (int32 I = 0; I < 3; ++I)
 	{
@@ -48,22 +47,22 @@ bool FGallerySession::StartSpatial()
 		if (bSpatialPreview && I == 2) Ray->SetPoseComponent(Camera->GetCameraComponent());
 		SpatialRays[I] = Ray;
 	}
-	SpatialStart = SpatialReport = FPlatformTime::Seconds();
-	UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR ready wall=%d preview=%d renderer=%s"), Tiles.Num(), int32(bSpatialPreview), RendererName());
 	return true;
 }
 
 void FGallerySession::TickSpatial()
 {
-	if (bRequestExit || !Camera.IsValid() || !Player.IsValid() || !bFieldBuilt) return;
+	if (bRequestExit || !Camera.IsValid() || !Player.IsValid() || Step == EGalleryStep::Failed) return;
 	APlayerController* PC = Player.Get();
 	const bool Stereo = GEngine && GEngine->IsStereoscopic3D();
 	IXRTrackingSystem* XR = GEngine ? GEngine->XRSystem.Get() : nullptr;
 	const bool Tracked = XR && XR->IsHeadTrackingAllowedForWorld(*Owner.GetWorld()) && XR->IsTracking(IXRTrackingSystem::HMDDeviceId);
 	if (PC->GetViewTarget() != Camera.Get()) PC->SetViewTarget(Camera.Get());
-	++SpatialFrames;
-	if (SpatialWarmup < 4) ++SpatialWarmup;
-	if (SpatialWarmup >= 4 && (Tracked || bSpatialPreview)
+	// Avoid stalling xrWaitFrame with a cold 10,000-button allocation. Start only
+	// after a few tracked submissions, with the wall fixed in tracking space.
+	if (!bSpatialAnchored && !bSpatialPreview && (!Stereo || !Tracked)) return;
+	if (SpatialWarmup < 6) { ++SpatialWarmup; return; }
+	if ((Tracked || bSpatialPreview)
 		&& (!bSpatialAnchored || PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_B_Click) || PC->WasInputKeyJustPressed(EKeys::R)))
 	{
 		FVector Eye;
@@ -77,6 +76,34 @@ void FGallerySession::TickSpatial()
 		Owner.SetActorTransform(FTransform(Facing, Origin, FVector(Scale)));
 		bSpatialAnchored = true;
 	}
+	if (!bFieldBuilt)
+	{
+		if (!bSpatialAnchored) return;
+		const int32 First = Tiles.Num();
+		if (!First) SpatialBuildStart = FPlatformTime::Seconds();
+		// Keep the same root, real buttons, registration, and animation group as
+		// the synchronous benchmark. Partially initialized rows stay non-interactive.
+		if (!BuildField(FMath::Min(First + GalleryLayout::Columns, GalleryLayout::Count)))
+		{
+			Failure(TEXT("Could not register the next XR wall row"));
+			return;
+		}
+		if (Tiles.Num() < GalleryLayout::Count)
+		{
+			if (SpatialStatus.IsValid() && Tiles.Num() % (GalleryLayout::Columns * 4) == 0)
+				SpatialStatus->SetText(FText::FromString(FString::Printf(TEXT("DreamGUI    /    Building    %d   of   10,000"), Tiles.Num())));
+			return;
+		}
+		bFieldBuilt = true;
+		bRepaint = true;
+		SpatialStart = SpatialReport = FPlatformTime::Seconds();
+		LastBuildMs = (SpatialStart - SpatialBuildStart) * 1000.;
+		UE_LOG(LogGalleryXR, Display, TEXT("Field space=%s buttons=%d canvases=%d buildMs=%.3f"), GalleryTiming::Name(Space), Tiles.Num(), CanvasCount(), LastBuildMs);
+		UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR ready wall=%d preview=%d renderer=%s"), Tiles.Num(), int32(bSpatialPreview), RendererName());
+		if (SpatialStatus.IsValid()) SpatialStatus->SetText(FText::FromString(TEXT("DreamGUI    /    10,000 Buttons")));
+		return;
+	}
+	++SpatialFrames;
 	if (PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_A_Click) || PC->WasInputKeyJustPressed(EKeys::SpaceBar))
 	{
 		if (Motion == EGalleryMotion::Still) SelectMotion(EGalleryMotion::Wave);

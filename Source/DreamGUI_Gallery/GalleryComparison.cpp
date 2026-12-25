@@ -463,8 +463,14 @@ void FGallerySession::Tick(float Seconds)
 		if (Running()) RunSize = Pixels;
 		Resize(Pixels);
 	}
-	if (bSpatial) TickSpatial();
-	else HandleControls();
+	if (bSpatial)
+	{
+		// The headset owns its telemetry and its controls. Do not collect a hidden desktop chart.
+		TickSpatial();
+		if (bFieldBuilt && !bRequestExit) Paint(FMath::Clamp(double(Seconds), 0., .1));
+		return;
+	}
+	HandleControls();
 	const double Now = FPlatformTime::Seconds();
 	if (PreviousTick > 0 && !IsRecording())
 	{

@@ -4,7 +4,7 @@
 param(
     [Parameter(ParameterSetName='Package', Mandatory)][string]$Executable,
     [Parameter(ParameterSetName='Editor', Mandatory)][string]$Engine,
-    [ValidateSet('Studio','Harbor')][string]$Scene='Studio',
+    [ValidateSet('Studio','Harbor','Lab')][string]$Scene='Studio',
     [ValidateSet('zh','en')][string]$Language='zh',
     [ValidateRange(640,7680)][int]$Width=1920,
     [ValidateRange(480,4320)][int]$Height=1080,
@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
 $launch = @()
-$Scene = if ($Scene -eq 'Studio') { 'Studio' } else { 'Harbor' }
+$Scene = if ($Scene -eq 'Studio') { 'Studio' } elseif ($Scene -eq 'Lab') { 'Lab' } else { 'Harbor' }
 if ($PSCmdlet.ParameterSetName -eq 'Editor') {
     $exe = Get-Item -LiteralPath (Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe')
     $cwd = $root
@@ -36,10 +36,10 @@ $launch += @("-Gallery$($Scene)Test",'-GalleryExit',"-GalleryLanguage=$Language"
     '-NoHMD','-NoLiveCoding','-NoSound','-NoP4','-NoSplash','-unattended','-RenderOffScreen',
     '-Windowed','-ForceRes',"-ResX=$Width","-ResY=$Height",'-NoVSync',('-abslog="{0}"' -f $log))
 if ($Movie) {
-    if ($Scene -ne 'Studio') { throw 'The vehicle reel requires -Scene Studio.' }
+    if ($Scene -eq 'Harbor') { throw 'Choose Studio or Lab to record a vehicle reel.' }
     if ($Width % 2 -or $Height % 2) { throw 'The video dimensions must be even.' }
     $ffmpeg = (Get-Command -Name ffmpeg -CommandType Application -ErrorAction Stop).Source
-    $launch += '-GalleryStudioMovie'
+    $launch += "-Gallery$($Scene)Movie"
 }
 if ($DryRun) { Write-Output ('"{0}" {1}' -f $exe.FullName,($launch -join ' ')); return }
 
@@ -73,6 +73,13 @@ if ((Split-Path $source -Leaf) -notmatch '^\d{8}-\d{6}-[A-Fa-f0-9]{8}$' -or
 if ($Scene -eq 'Studio') {
     $names = 'Home','Orange','Blue','Satin','Doors','Front','Side','Rear','Custom','Photo','Inspect'
     if ($steps -lt 28 -or @($lines -match 'STUDIO PHOTO saved=1').Count -ne 1) { throw 'Missing showroom coverage.' }
+} elseif ($Scene -eq 'Lab') {
+    $names = 'Home','Lab','Reveal','Wheel','Closing','FrontWave','FrontSpread','Blue','Rear','RearWheel','RearWave','Jade','Doors','Separating','Exploded','Showroom','Photo'
+    if ($steps -lt 41 -or @($lines -match 'STUDIO PHOTO saved=1').Count -ne 1 -or
+        @($lines -match 'LAB PAINT item=').Count -ne 3 -or
+        @($lines -match 'LAB PAINT item=2 point=X=-1[45-7]\d').Count -ne 1 -or
+        @($lines -match 'LAB PAINT item=3 point=X=2[012]\d').Count -ne 1 -or
+        @($lines -match 'LAB PAINT item=4 point=X=-1').Count -ne 1) { throw 'Missing a paint origin or a controller pick.' }
 } else {
     $names = 'Home','Day','Night','Scenic','Reverse'
     if ($steps -lt 10 -or @($lines -match 'HARBOR PIN show=1 .* reg=1 draws=[1-9]').Count -ne 3) { throw 'Missing world-space tags.' }
@@ -98,6 +105,7 @@ foreach ($name in $names) {
 }
 $changed = 0
 $surface = 0
+$front = $rear = $firstX = $lastX = $rearTotal = 0
 if ($Scene -eq 'Studio') {
     for ($i=0; $i -lt $colors.Orange.Count; $i++) {
         $a,$b,$c = $colors.Orange[$i],$colors.Blue[$i],$colors.Satin[$i]
@@ -105,6 +113,26 @@ if ($Scene -eq 'Studio') {
         if ([math]::Abs([int]$b.R-$c.R)+[math]::Abs([int]$b.G-$c.G)+[math]::Abs([int]$b.B-$c.B) -gt 17) { $surface++ }
     }
     if ($changed -lt 300 -or $surface -lt 110) { throw "Paint coverage $changed and clear coat $surface are below expected." }
+} elseif ($Scene -eq 'Lab') {
+    # Count only samples that actually changed from one fully applied paint to the other.
+    # On these views the bonnet is on the left and the boot is on the right.
+    for ($i=0; $i -lt $colors.Lab.Count; $i++) {
+        $a,$b,$wave = $colors.Lab[$i],$colors.Blue[$i],$colors.FrontWave[$i]
+        $p,$q,$back = $colors.Rear[$i],$colors.Jade[$i],$colors.RearWave[$i]
+        if ($a.R-$a.B -gt 32 -and $b.B-$b.R -gt 32) {
+            $changed++
+            if ($wave.B-$wave.R -gt 32) { $front++; $firstX += $i%112 }
+        }
+        if ($p.B-$p.G -gt 18 -and $q.G-$q.R -gt 32 -and $q.G -gt $q.B) {
+            $rearTotal++
+            if ($back.G-$back.R -gt 32 -and $back.G -gt $back.B) { $rear++; $lastX += $i%112 }
+        }
+    }
+    if ($changed -lt 250 -or $rearTotal -lt 200 -or $front -lt 60 -or $rear -lt 60 -or
+        $front -gt .92*$changed -or $rear -gt .92*$rearTotal -or ($lastX/$rear) -le ($firstX/$front)+18) {
+        throw "The two frames do not show opposing paint waves ($front/$changed and $rear/$rearTotal)."
+    }
+    Write-Host "Two partial waves verified on paint pixels. Front $front/$changed and rear $rear/$rearTotal."
 } else {
     for ($i=0; $i -lt $colors.Day.Count; $i++) {
         if ($colors.Day[$i].G-$colors.Night[$i].G -gt 25) { $changed++ }
@@ -113,13 +141,14 @@ if ($Scene -eq 'Studio') {
 }
 
 if ($Movie) {
-    if (@($lines -match 'STUDIO REEL frames=600 rate=30').Count -ne 1) { throw 'Invalid vehicle orbit length.' }
-    $frames = @(Get-ChildItem -LiteralPath $source -File -Filter 'Car-*.png')
+    if (@($lines -match "$Scene REEL frames=600 rate=30").Count -ne 1) { throw 'Invalid vehicle orbit length.' }
+    $prefix = if ($Scene -eq 'Lab') { 'Lab' } else { 'Car' }
+    $frames = @(Get-ChildItem -LiteralPath $source -File -Filter "$prefix-*.png")
     if ($frames.Count -ne 600 -or @($frames | Where-Object { $_.Length -lt 8192 -or $_.LastWriteTimeUtc -lt $start }).Count) {
         throw 'A recorded frame is missing, empty or not from this run.'
     }
-    $video = Join-Path $out 'Studio.mp4'
-    & $ffmpeg -v error -n -framerate 30 -start_number 0 -i (Join-Path $source 'Car-%04d.png') -frames:v 600 -an -vcodec libx264 -pix_fmt yuv420p -threads 6 -crf 15 -preset medium -movflags +faststart $video
+    $video = Join-Path $out "$Scene.mp4"
+    & $ffmpeg -v error -n -framerate 30 -start_number 0 -i (Join-Path $source "$prefix-%04d.png") -frames:v 600 -an -vcodec libx264 -pix_fmt yuv420p -threads 6 -crf 15 -preset medium -movflags +faststart $video
     $code = $LASTEXITCODE
     if ($code -ne 0 -or !(Test-Path -LiteralPath $video)) { throw "Failed to encode studio reel ($code)." }
 }
@@ -132,6 +161,9 @@ if ($Movie) {
     images = $names
     changedSamples = $changed
     clearCoatSamples = $surface
+    frontWaveBlue = $front
+    rearWaveJade = $rear
+    rearChanged = $rearTotal
     samples = $colors[$names[1]].Count
     frames = if ($Movie) { 600 } else { 0 }
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $out 'checks.json') -Encoding utf8

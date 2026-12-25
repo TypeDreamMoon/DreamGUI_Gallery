@@ -1,20 +1,35 @@
 # DreamGUI Gallery
 
-面向 Unreal Engine 5.8 的可交互 UI 基准项目。第一张地图 **01 · 10,000 Buttons** 在相同分辨率、矩阵和动画轨迹下，对比屏幕 UI、共用世界画布和每按钮独立世界画布的开销。
+面向 Unreal Engine 5.8 的可交互 UI 展厅。打开一张地图就能试六个场景，调节飞船引擎、拖动缓动曲线、点击三维信标、排一张海报、给背包装备物品，或者直接跑一万按钮基准。
 
-[六阶段实测](Docs/Performance.md) · [Quest 3](Docs/Performance.md#quest-3-分区版实机结果) · [小米 14 Pro](Docs/Performance.md#小米-14-pro-实机) · [原始基线](Docs/Baseline.md) · [自动跑分](#重复测试) · [阶段报告](Tools/Stages/README.md) · [手机与 Quest](Tools/Mobile/README.md)
+[六个展项与源码导览](Docs/Exhibits.md) · [English quick start](Docs/Exhibits.md#english-quick-start) · [性能数据](Docs/Performance.md) · [运行测试](#重复测试)
 
-![10,000 个可交互按钮在共享时钟下播放波浪](Docs/GPU-Screen.png)
+![DreamGUI 交互展厅](Docs/Exhibits/Gallery.png)
 
 ## 快速体验
 
-有打包版时，在 Windows 上完整解压，运行根目录的 `DreamGUI_Gallery.exe`，保留同级的 `Engine` 和 `DreamGUI_Gallery` 文件夹。先点任意按钮看波纹，按 `2` 进入世界空间，按 `T` 切换透视，再按 `B` 比较两种空间。支持 SM5 的桌面交互模式默认使用 GPU 动画，按 `I` 或点击顶部的渲染模式按钮切换。命令行基准默认使用 Mesh，和历史脚本保持一致。
+Windows 包请完整解压，保留 `Engine` 和 `DreamGUI_Gallery` 两个目录，在根目录运行 `DreamGUI_Gallery.exe`。源码运行方式见下节。
+
+- **首页**　点卡片、按数字 1 到 6，或用方向键选择后按 Enter。右上角可切换中英文、查看操作说明或随机体验。
+- **展项内**　按 G 返回首页，Page Up / Page Down 切换展项。飞行、动画、信标、排版和背包里可以用 R 重置当前页，用 D 查看组件。操作状态在本次运行中保留。编辑标题时快捷键让给输入框。
+- **基准测试**　打开第一项，点按钮看波纹，按 2 进入世界空间，T 倾斜画布，I 切换渲染路径，B 开始或取消对比。点击左上角标志或按 G 返回。命令行基准、旧交互巡检和头显启动仍直接进入原场景。
+
+| 展项 | 试试看 | 示例实现 |
+| --- | --- | --- |
+| 01 · 万按钮矩阵 | 在三种布局和渲染路径之间切换 | [构建按钮树](Source/DreamGUI_Gallery/GalleryButtonWall.cpp) |
+| 02 · 飞行控制台 | 拉动油门和高度，切换星轨，点火加速 | [原生滑杆、开关与进度条](Source/DreamGUI_Gallery/GalleryFlight.cpp) |
+| 03 · 动画曲线 | 对比四种缓动，拖动曲线或时间轴 | [曲线与交互](Source/DreamGUI_Gallery/GalleryMotionLab.cpp) |
+| 04 · 世界信标 | 选择正在转动的世界面板上的信标，给它充能 | [2,048 个光点和五条能量条](Source/DreamGUI_Gallery/GallerySignals.cpp) |
+| 05 · 海报排版 | 输入标题，设置样式，把画板单独导出 PNG | [原生文本输入与视口区域截图](Source/DreamGUI_Gallery/GalleryTypeLab.cpp) |
+| 06 · 拖放背包 | 拖到装备栏、分两次点按交换、一键装备 | [指针拖放和槽位状态](Source/DreamGUI_Gallery/GalleryCargo.cpp) |
+
+[六阶段实测](Docs/Performance.md) · [Quest 3](Docs/Performance.md#quest-3-分区版实机结果) · [小米 14 Pro](Docs/Performance.md#小米-14-pro-实机) · [原始基线](Docs/Baseline.md) · [阶段报告](Tools/Stages/README.md) · [手机与 Quest](Tools/Mobile/README.md)
 
 ## 从源码运行
 
 1. 准备 Unreal Engine 5.8 和 Visual Studio 的 C++ 游戏开发工具。本机验证使用 UE 5.8.4 和 Visual Studio 2022。
 2. 在项目根目录用 PowerShell 7.2 或更新版执行下方命令来初始化子模块并构建。将引擎目录替换为本机路径。
-3. 打开 `DreamGUI_Gallery.uproject` 并点击 **Play**。默认地图是 `/Game/Gallery/Maps/L_01_10000Buttons`。关卡保存一个可编辑的 Gallery Button Wall 场景对象，10,000 个控件在运行时创建。
+3. 打开 `DreamGUI_Gallery.uproject` 并点击 **Play**。默认地图是 `/Game/Gallery/Maps/L_01_10000Buttons`。关卡保存一个可编辑的 Gallery Button Wall 场景对象。默认进入展厅，选择万按钮矩阵时才创建 10,000 个按钮。
 
 ```powershell
 git submodule update --init Plugins/DreamGUI
@@ -28,6 +43,10 @@ pwsh -NoProfile -File .\Tools\BuildGallery.ps1 -Engine 'D:\UE_5.8'
 插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 [47c82aa46](https://github.com/TypeDreamMoon/DreamGUI/tree/47c82aa4660370fee64997b2816c0dbdca4906b7)。首次获取工程可执行 `git clone --recurse-submodules https://github.com/TypeDreamMoon/DreamGUI_Gallery.git`。新示例依赖新增的矩形实例化、动画时钟和射线计数接口，旧版插件缺少这些接口。
 
 ## 第一张地图
+
+点击首页的“万按钮矩阵”进入。支持硬件矩形动画的设备在交互模式下默认选择 GPU。自动测量保持 Mesh 默认值，可传入 `-Renderer Gpu`。
+
+![10,000 个可交互按钮在共享时钟下播放波浪](Docs/GPU-Screen.png)
 
 | 操作 | 效果 |
 | --- | --- |
@@ -120,6 +139,8 @@ FPS 等于帧数除以这些帧间隔的总和。P50、P95、P99 使用最近秩
 
 ## 源码入口
 
+- [GalleryShowcase.cpp](Source/DreamGUI_Gallery/GalleryShowcase.cpp) 管理页面生命周期和快捷键。[GalleryHome.cpp](Source/DreamGUI_Gallery/GalleryHome.cpp) 绘制动态封面。
+- [GalleryInspector.cpp](Source/DreamGUI_Gallery/GalleryInspector.cpp) 读取命中对象和渲染统计。[CheckExhibits.ps1](Tools/CheckExhibits.ps1) 独立验证展项、海报导出和演示录制。
 - `Source/DreamGUI_Gallery/GalleryButtonWall.cpp` 构建控件树、世界相机与布局，`GalleryLayout.h` 定义矩阵。
 - `GalleryAnimation.cpp` 定义 CPU 和 GPU 动画，`GalleryRows.cpp` 设置所属世界的行合并策略，`GalleryXR.cpp` 驱动空间墙面。
 - `GalleryComparison.cpp` 执行测试，`GalleryTiming.cpp` 统计并保存数据。

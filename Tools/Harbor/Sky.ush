@@ -1,16 +1,16 @@
 float3 rd = normalize(PointWS - EyeWS);
 float z = saturate(rd.z);
-float3 day = lerp(float3(1.52,0.79,0.48),float3(0.24,0.60,0.93),smoothstep(0.,0.19,z));
+float3 day = lerp(float3(1.33,0.65,0.32),float3(0.075,0.39,0.83),smoothstep(0.,0.152,z));
 day = lerp(day,float3(0.046,0.23,0.57),smoothstep(0.1,0.5,z));
 float3 night = lerp(float3(0.084,0.16,0.33),float3(0.024,0.036,0.12),smoothstep(-0.03,0.24,z));
 night = lerp(night,float3(0.004,0.009,0.049),smoothstep(0.13,0.44,z));
 float3 sky = lerp(day,night,Dusk);
-float3 sun = normalize(float3(1.0,0.300,0.086));
+float3 sun = normalize(float3(1.0,0.36,0.081));
 float d = distance(rd,sun);
 float disk = 1.-smoothstep(0.040,0.0415,d);
 float halo = exp(-d*12.0);
 float3 gold = lerp(float3(1.0,0.62,0.25),float3(0.48,0.74,1.0),Dusk);
-sky += gold * (halo*halo*1.6+halo*0.65) * lerp(1.,0.31,Dusk);
+sky += gold * (halo*halo*0.80+halo*0.51) * lerp(1.,0.31,Dusk);
 // Long, broken cirrus bands project onto an elevated plane.
 float2 skyUV = rd.xy / (z+0.075) * float2(3.,1.45) + float2(0,Clock*.016);
 float cloud=0.;
@@ -24,7 +24,7 @@ for (int j=0;j<3;j++){
     skyUV=skyUV*2.23+1.62;
     weight*=0.52;
 }
-sky=lerp(sky,lerp(float3(1.64,1.32,0.98),float3(0.086,0.14,0.26),Dusk),smoothstep(0.55,0.635,cloud)*0.66*smoothstep(0.,0.07,z));
+sky=lerp(sky,lerp(float3(1.26,1.02,0.86),float3(0.086,0.14,0.26),Dusk),smoothstep(0.55,0.635,cloud)*0.66*smoothstep(0.,0.07,z));
 float2 starUV=rd.xy/(z+0.85)*185.;
 float2 q=floor(starUV);
 float rnd=frac(sin(dot(q,float2(14.31,53.13)))*1721.37);

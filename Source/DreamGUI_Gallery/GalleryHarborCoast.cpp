@@ -140,11 +140,11 @@ namespace GalleryHarbor
 			for (int32 I=0; I<63; ++I)
 			{
 				const double A=(I+R.FRand())*UE_TWO_PI/63.;
-				if (FMath::Abs(A-.30)<.12 || R.FRand()<.31f) continue;
+				if (FMath::Abs(A-.30)<.17 || R.FRand()<.31f) continue;
 				const FVector Foot=Circle(A,3800.+Ring*3860.+R.FRandRange(-710,720),-185.);
-				const double H=R.FRandRange(230,840)*(1.+Ring*.66);
+				const double H=R.FRandRange(225,570)*(1.+Ring*.78);
 				const double Size=R.FRandRange(250,700)*(1.+Ring*.79);
-				M.Taper(Foot,H,Size,Size*.18,0x536486,6,1.22);
+				M.Taper(Foot,H,Size,Size*.105,0x486c85,6,1.22);
 				M.Taper(Foot+FVector(114,Size*.66,0),H*.68,Size*.61,Size*.16,0x425c75,5);
 			}
 		}

@@ -21,10 +21,10 @@ struct FGalleryHarborState
 	double Wind = 1.;
 	double Blade = 28.;
 	double Course = 0.;
-	double Bearing = 7.;
-	double Elevation = 8.;
-	double Range = 1580.;
-	double TargetRange = 1580.;
+	double Bearing = 16.;
+	double Elevation = 7.;
+	double Range = 1660.;
+	double TargetRange = 1660.;
 };
 
 // Only values in FGalleryHarborState survive leaving the exhibit. The world

@@ -5,9 +5,18 @@ float3 albedo = pow(max(Ink.rgb,0.001),2.15);
 float wrap = saturate(dot(N,normalize(float3(-0.43,0.72,0.77))) * 0.88 + 0.16);
 float3 daylight = float3(0.35,0.44,0.64) + 0.22*N.z + float3(1.18,0.95,0.66)*wrap;
 float3 midnight = float3(0.047,0.082,0.164) + float3(0.12,0.22,0.39)*wrap + 0.03*N.z;
-float3 lit = albedo * lerp(daylight,midnight,Dusk) * SurfaceUV.x;
+// Contact colour and the long shadow of the tower on the grass.
+float3 lit = albedo * lerp(daylight*0.71,midnight*0.82,Dusk) * SurfaceUV.x;
+if (abs(PointWS.z-166.)<1.95 && N.z>0.8) {
+    float2 d=PointWS.xy-float2(37.,-171.);
+    float2 axis=normalize(float2(0.43,-0.72));
+    float2 t=d-clamp(dot(d,axis),0.,176.)*axis;
+    lit*=lerp(0.45,1.,smoothstep(31.,52.,length(t)));
+}
+float ground=smoothstep(5.,140.,PointWS.z);
+lit*=lerp(float3(0.39,0.53,0.74),float3(1.,1.,1.),ground);
 float rim = pow(saturate(1.0 - abs(dot(V,N))),3.5);
-lit += rim*(0.036 + 0.12*wrap)*lerp(float3(1.0,0.76,0.52),float3(0.13,0.36,0.57),Dusk);
-lit += albedo*SurfaceUV.y*lerp(0.88,3.6,Dusk);
+lit += rim*(0.012 + 0.04*wrap)*lerp(float3(1.0,0.76,0.52),float3(0.13,0.36,0.57),Dusk);
+lit += albedo*SurfaceUV.y*lerp(0.33,3.6,Dusk);
 float fog = saturate((distance(EyeWS,PointWS)-2500.0)*0.000068);
-return lerp(lit,lerp(float3(0.82,0.62,0.55),float3(0.035,0.072,0.15),Dusk),sqrt(fog)*0.94);
+return lerp(lit,lerp(float3(0.32,0.39,0.54),float3(0.035,0.072,0.15),Dusk),sqrt(fog)*0.94);

@@ -9,6 +9,13 @@ namespace GalleryLayout
 	inline constexpr int32 Count = Rows * Columns;
 	static_assert(Count == 10000);
 
+	// The spatial viewer publishes two rows at a time. Only the current band needs
+	// to re-batch as more rows arrive. The three timed desktop layouts are unchanged.
+	inline constexpr int32 SpatialRowsPerTick = 2;
+	inline constexpr int32 SpatialBandRows = 8;
+	inline constexpr int32 SpatialBandCount = Rows / SpatialBandRows;
+	static_assert(Rows % SpatialBandRows == 0 && SpatialBandRows % SpatialRowsPerTick == 0);
+
 	inline constexpr double Pitch = 11.2;
 	inline constexpr double Left = 42.0;
 	inline constexpr double Top = 116.0;

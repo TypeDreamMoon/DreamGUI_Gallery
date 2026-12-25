@@ -106,7 +106,7 @@ void FGallerySession::TickSpatial()
 		if (!First) SpatialBuildStart = FPlatformTime::Seconds();
 		// Keep the same root, real buttons, registration, and animation group as
 		// the synchronous benchmark. Partially initialized rows stay non-interactive.
-		if (!BuildField(FMath::Min(First + GalleryLayout::Columns, GalleryLayout::Count)))
+		if (!BuildField(FMath::Min(First + GalleryLayout::Columns * GalleryLayout::SpatialRowsPerTick, GalleryLayout::Count)))
 		{
 			Failure(TEXT("Could not register the next XR wall row"));
 			return;
@@ -139,7 +139,7 @@ void FGallerySession::TickSpatial()
 		HudStats = DreamUIRenderStats::TakeSnapshot(false);
 		LastBuildMs = (SpatialStart - SpatialBuildStart) * 1000.;
 		UE_LOG(LogGalleryXR, Display, TEXT("Field space=%s buttons=%d canvases=%d buildMs=%.3f"), GalleryTiming::Name(Space), Tiles.Num(), CanvasCount(), LastBuildMs);
-		UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR ready wall=%d preview=%d renderer=%s"), Tiles.Num(), int32(bSpatialPreview), RendererName());
+		UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR ready wall=%d preview=%d renderer=%s bands=%d"), Tiles.Num(), int32(bSpatialPreview), RendererName(), GalleryLayout::SpatialBandCount);
 		if (SpatialStatus.IsValid()) SpatialStatus->SetText(FText::FromString(TEXT("DreamGUI    /    10,000 Buttons")));
 		return;
 	}

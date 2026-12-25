@@ -374,15 +374,33 @@ bool FGallerySession::BuildField(int32 End)
 		if (Space == EGallerySpace::Screen) Owner.CanvasRoots.Add(Grid);
 		if (bSpatial)
 		{
-			// Materialize each strip on its first frame. A collapsed grid defers all
-			// geometry work until the last row and can starve OpenXR's frame loop.
-			// The live time label belongs to the parent. Give the grid its own
-			// nested draw list so changing a glyph cannot repack 10,000 instances.
-			Grid->AddComponent<UDreamCanvas>();
+			// Keep the whole matrix visible and non-interactive during construction.
 			Grid->SetVisibility(EDreamWidgetVisibility::HitTestInvisible);
 			RegisterDreamWidgetHierarchy(Grid);
 			if (!StartSpatial()) return false;
 		}
+	}
+	UDreamWidget* TileParent = Grid;
+	double BandY = 0.;
+	if (bSpatial)
+	{
+		constexpr int32 PerBand = Columns * SpatialBandRows;
+		const int32 Band = First / PerBand;
+		if (!Grid || End > (Band + 1) * PerBand) return false;
+		BandY = (0.5 * (Rows - SpatialBandRows) - Band * SpatialBandRows) * Pitch;
+		if (First % PerBand == 0)
+		{
+			// Nested canvases share the same world root and pose. Finished bands
+			// keep their instance streams when new rows or live glyphs are added.
+			auto* Strip = NewObject<UDreamWidget>(Grid, NAME_None, RF_Transient);
+			Strip->SetSizeDelta(FVector2D(Width, SpatialBandRows * Pitch));
+			Strip->SetParentBeforeRegister(Grid);
+			Strip->SetAnchoredPosition(FVector2D(0., BandY));
+			Strip->AddComponent<UDreamCanvas>();
+			RegisterDreamWidgetHierarchy(Strip);
+		}
+		if (Grid->GetChildren().Num() != Band + 1) return false;
+		TileParent = Grid->GetChildren().Last();
 	}
 	// Exactly one visual and one UIButton behaviour per cell. Only the canvas ownership changes.
 	Tiles.Reserve(Count);
@@ -394,13 +412,13 @@ bool FGallerySession::BuildField(int32 End)
 		const FVector2D Spot = At(Index);
 		const FString Name = FString::Printf(TEXT("B%05d"), Index + 1);
 		UDreamWidget* Tile = nullptr;
-		if (Grid)
+		if (TileParent)
 		{
-			Tile = NewObject<UDreamWidget>(Grid, NAME_None, RF_Transient);
+			Tile = NewObject<UDreamWidget>(TileParent, NAME_None, RF_Transient);
 			Tile->SetDisplayName(Name);
 			Tile->SetSizeDelta(Size);
-			Tile->SetParentBeforeRegister(Grid);
-			Tile->SetAnchoredPosition(Spot);
+			Tile->SetParentBeforeRegister(TileParent);
+			Tile->SetAnchoredPosition(FVector2D(Spot.X, Spot.Y - BandY));
 		}
 		else
 		{
@@ -490,7 +508,8 @@ int32 FGallerySession::VerifyDrawnFaces() const
 	{
 		Matches += Faces.Remove(Tile.Face);
 	}
-	return Canvases.Num() == CanvasCount() ? Matches : 0;
+	const int32 ExpectedLists = bSpatial ? GalleryLayout::SpatialBandCount : CanvasCount();
+	return Canvases.Num() == ExpectedLists ? Matches : 0;
 }
 
 int32 FGallerySession::CanvasCount() const

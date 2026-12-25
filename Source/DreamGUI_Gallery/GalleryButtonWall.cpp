@@ -156,6 +156,11 @@ bool FGallerySession::Start(APlayerController* PC)
 	if (GConfig) GConfig->GetBool(TEXT("DreamGUI.Gallery"), TEXT("StartInXR"), bHeadsetPackage, GEngineIni);
 	bSpatialPreview = FParse::Param(Args, TEXT("GalleryXRPreview"));
 	bSpatial = bHeadsetPackage || bSpatialPreview || FParse::Param(Args, TEXT("GalleryXRWall"));
+	// A desktop viewer opens on the animated stream. Benchmarks always name their path
+	// explicitly, and use the ordinary mesh by default for historical comparisons.
+	if (!bSpatial && !bCommandLine && !bTour && Requested.IsEmpty()
+		&& Owner.GetWorld()->GetFeatureLevel() >= ERHIFeatureLevel::SM5)
+		Renderer = EGalleryRenderer::Gpu;
 	if (bSpatial)
 	{
 		if (bCommandLine || bTour)

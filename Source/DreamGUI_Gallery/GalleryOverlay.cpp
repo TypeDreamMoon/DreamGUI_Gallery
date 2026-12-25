@@ -248,7 +248,8 @@ void FGallerySession::UpdateOverlay(bool bForce)
 			const bool Fallback = LastLive.Fps > 0 && ((Renderer == EGalleryRenderer::Instanced && LastLive.Instances < 1.)
 				|| (Renderer == EGalleryRenderer::Gpu && LastLive.GpuAnimated < 1.));
 			Pill.Label->SetColor(Fallback ? Gold : Mint);
-			Pill.Label->SetText(FText::FromString(FString::Printf(TEXT("%s   I"), Fallback ? TEXT("CPU fallback") : RendererName())));
+			Pill.Label->SetText(FText::FromString(FString::Printf(TEXT("%s   I"), Fallback ? TEXT("CPU fallback") :
+				(Renderer == EGalleryRenderer::Gpu ? TEXT("GPU") : RendererName()))));
 		}
 		if (bCompare) Pill.Label->SetText(FText::FromString(bActive ? TEXT("Cancel run     B") : TEXT("Run comparison     B")));
 		if (Action == EGalleryAction::Pause) Pill.Label->SetText(FText::FromString(bStill ? TEXT("Play") : TEXT("Pause")));
@@ -285,7 +286,12 @@ void FGallerySession::UpdateOverlay(bool bForce)
 	else
 	{
 		SetLabel(TEXT("Hint"), Space == EGallerySpace::Split ? TEXT("Screen + World + Split") : TEXT("Screen + World   /   5 cases each"));
-		SetLabel(TEXT("Info"), FString::Printf(TEXT("Build %.1f ms    /    %d frames per case"), LastBuildMs, PerCaseFrames));
+		if (Renderer == EGalleryRenderer::Mesh || LastLive.Fps <= 0)
+			SetLabel(TEXT("Info"), FString::Printf(TEXT("Build %.1f ms    /    %d frames per case"), LastBuildMs, PerCaseFrames));
+		else
+			SetLabel(TEXT("Info"), FString::Printf(TEXT("%.0f %s    /    %.0f draws"),
+				Renderer == EGalleryRenderer::Gpu ? LastLive.GpuAnimated : LastLive.Instances,
+				Renderer == EGalleryRenderer::Gpu ? TEXT("GPU animated") : TEXT("instances"), LastLive.InstanceDraws));
 	}
 	const double Width = FMath::Clamp(376.*Ratio, 0., 376.);
 	Progress->SetShown(Width > 0);

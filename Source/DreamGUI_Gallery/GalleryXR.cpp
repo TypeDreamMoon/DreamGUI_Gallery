@@ -99,8 +99,8 @@ void FGallerySession::TickSpatial()
 		if (!SpatialFaces && bSpatialAnchored) SpatialFaces = VerifyDrawnFaces();
 		const TCHAR* State = bSpatialPreview ? TEXT("PREVIEW") : Stereo && Tracked ? TEXT("STEREO") : TEXT("WAITING");
 		if (SpatialStatus.IsValid()) SpatialStatus->SetText(FText::FromString(FString::Printf(
-			TEXT("DreamGUI    /    10,000 Buttons      %s      %s      %.2f ms      %d clicks"),
-			State, bPaused ? TEXT("Paused") : GalleryTiming::Name(Motion), Ms, Clicks)));
+			TEXT("DreamGUI    /    10,000 Buttons      %s      %s      %.2f ms      %d %s"),
+			State, bPaused ? TEXT("Paused") : GalleryTiming::Name(Motion), Ms, Clicks, Clicks == 1 ? TEXT("click") : TEXT("clicks"))));
 		UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR stereo=%d tracked=%d preview=%d faces=%d frames=%d mean=%.3f clicks=%d motion=%s"),
 			int32(Stereo), int32(Tracked), int32(bSpatialPreview), SpatialFaces, SpatialFrames, Ms, Clicks, GalleryTiming::Name(Motion));
 		SpatialFrames = 0;
@@ -110,7 +110,7 @@ void FGallerySession::TickSpatial()
 	if (bSpatialPreview && bExit)
 	{
 		if (Now - SpatialStart > 15.) { Failure(TEXT("XR preview did not see the wall and a dwell click")); return; }
-		if (!bSpatialShot && Clicks > 0 && SpatialFaces == GalleryLayout::Count && !FScreenshotRequest::IsScreenshotRequested())
+		if (!bSpatialShot && Now - SpatialReport > .45 && Clicks > 0 && SpatialFaces == GalleryLayout::Count && !FScreenshotRequest::IsScreenshotRequested())
 		{
 			FScreenshotRequest::RequestScreenshot(TEXT("GallerySpatialPreview.png"), false, true);
 			bSpatialShot = true;

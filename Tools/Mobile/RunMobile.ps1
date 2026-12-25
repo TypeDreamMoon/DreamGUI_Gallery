@@ -5,6 +5,7 @@ param(
     [ValidateSet('Gallery','Quest','QuestWall')][string]$Profile = 'Gallery',
     [ValidateSet('Screen','World','Both')][string]$Space = 'Both',
     [ValidateSet('Still','Wave','Spin','Color')][string]$Motion = 'Still',
+    [ValidateSet('Mesh','Instanced','Gpu')][string]$Renderer,
     [ValidateSet('Batched','Immediate')][string]$Rows = 'Batched',
     [ValidateRange(10,6000)][int]$Frames = 30,
     [ValidateRange(5,1200)][int]$Warmup = 10,
@@ -30,6 +31,61 @@ if ($Profile -in 'Quest','QuestWall') {
     $upload = if ($Rows -eq 'Batched') { '-GalleryBatchRows' } else { '-GalleryImmediate' }
     $cmdline = "$marker -GalleryRun -GalleryExit -GalleryNoHUD -GalleryMode=$Space -GalleryFrames=$Frames -GalleryWarmup=$Warmup -GalleryRounds=1 $upload"
 }
+if ($Renderer) {
+    if ($Profile -eq 'Quest') { throw 'The smoke panel has no Gallery renderer selection.' }
+    $cmdline += " -GalleryRenderer=$Renderer"
+}
+# UE's native crash helper can have the same name as the game. Never infer the
+# game from pidof ordering. Reconcile the exact package against both snapshots.
+function Select-GalleryMainProcess([string]$Package, [string[]]$ProcessIds, [string[]]$ProcessRows) {
+    $numbers = ($ProcessIds -join ' ').Trim()
+    if ($numbers -notmatch '^[1-9]\d*(?:\s+[1-9]\d*)*$') { throw 'Invalid application PID list.' }
+    $ids = [int[]]($numbers -split '\s+')
+    $parents = @{}
+    foreach ($row in $ProcessRows) {
+        if ($row -notmatch '^\s*(\d+)\s+(\d+)\s+(\S+)\s*$' -or $Matches[3] -cne $Package) { continue }
+        $processId = [int]$Matches[1]
+        $parentId = [int]$Matches[2]
+        if ($parents.ContainsKey($processId) -or $parentId -lt 1 -or $processId -eq $parentId) {
+            throw 'Invalid application process table.'
+        }
+        $parents[$processId] = $parentId
+    }
+    if ($parents.Count -ne $ids.Count -or $parents.Keys.Where({ $_ -notin $ids }).Count) {
+        throw 'Application processes changed or names did not match. Refusing an ambiguous capture.'
+    }
+    $main = @($parents.Keys | Where-Object { $parents[$_] -gt 1 })
+    if ($main.Count -ne 1) { throw 'Expected exactly one application process with a non-init parent.' }
+    return $main[0]
+}
+
+function Add-GalleryLogEntry([string]$Line, [Collections.Generic.List[string]]$LogLines, [bool]$Headset) {
+    # An ensure can carry an XR error on the same line. Preserve both without
+    # copying the assertion body, file names or other unfiltered diagnostics.
+    $stop = $false
+    if ($Line -match 'Fatal error:|Fatal signal \d+|FATAL EXCEPTION|Assertion failed:') {
+        $LogLines.Add($Matches[0])
+        $stop = $true
+    }
+    if ($Line -match 'Ensure condition failed:') {
+        $LogLines.Add($Matches[0])
+        if (!$Headset) { $stop = $true }
+    }
+    if ($Line -match 'Log(?:ButtonField|DreamXRSmoke|DreamGUIRenderer|VulkanRHI): Error:') {
+        $LogLines.Add($Matches[0])
+        if (!$Headset) { $stop = $true }
+    }
+    if ($Line -match 'XR_ERROR_\w+' -or $Line -cmatch '\bxr[A-Z]\w+.*(?:failed|Error code)') {
+        $call = [regex]::Match($Line, '\bxr[A-Z]\w+').Value
+        $codeName = [regex]::Match($Line, 'XR_ERROR_\w+').Value
+        if (!$call) { $call = 'xrCall' }
+        $LogLines.Add("$call failed $codeName".TrimEnd())
+    } elseif ($Line -match 'Meta Mobile OpenXR|VULKAN_ES3_1_ANDROID, bIsMobileMultiViewEnabled=\d|XRSmoke (?:ready|stereo=|click |failed).*|GALLERY (?:BEGIN|HITCHECK|RESULT|PASS|FAIL|XR |CLOCK |RECT ).*|Field space=.*') {
+        $LogLines.Add(($Matches[0] -replace ' dir=.*$', ''))
+    }
+    return $stop -or $Line -match 'GALLERY (?:PASS|FAIL)|XRSmoke failed'
+}
+
 if (!$Run) {
     [pscustomobject]@{ Package=$app; Activity=$Activity; Cmdline=$cmdline; Seconds=$Seconds }
     return
@@ -37,12 +93,22 @@ if (!$Run) {
 # Use adb's ANDROID_SERIAL selection. Never print the device identifier or raw adb diagnostics.
 if (!$env:ANDROID_SERIAL) { throw 'Set ANDROID_SERIAL in this process to select the intended device.' }
 $adbPath = (Get-Command -Name $Adb -CommandType Application -ErrorAction Stop).Source
-function Get-AppProcess {
-    $response = & $adbPath shell pidof $app 2>&1
-    $code = $LASTEXITCODE
-    if ($code -eq 1 -and !$response) { return $null }
-    if ($code -ne 0 -or ($response -join '') -notmatch '^\d+$') { throw "Could not identify a single application PID ($code)." }
-    return [int]$response
+function Get-AppProcess([int]$Retries = 0) {
+    for ($attempt = 0; $attempt -le $Retries; ++$attempt) {
+        $response = & $adbPath shell pidof $app 2>&1
+        $code = $LASTEXITCODE
+        if ($code -eq 1 -and !$response) { return $null }
+        if ($code -ne 0) { throw "Could not query the application PID ($code)." }
+        $table = & $adbPath shell ps -A -o 'PID,PPID,NAME' 2>&1
+        $code = $LASTEXITCODE
+        if ($code -ne 0) { throw "Could not verify the application process table ($code)." }
+        try { return Select-GalleryMainProcess $app $response $table }
+        catch {
+            # The helper may have started between pidof and ps. Re-read both.
+            if ($attempt -eq $Retries) { throw }
+            Start-Sleep -Milliseconds 150
+        }
+    }
 }
 if (Get-AppProcess) { throw 'The test app is already running. Close it before launching a fresh session.' }
 $gallery = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -54,7 +120,7 @@ $code = $LASTEXITCODE
 if ($code -ne 0 -or $started -match 'Error|Exception|Warning: Activity not started') { throw "Launch failed ($code). Check the installed package and activity." }
 $timer = [Diagnostics.Stopwatch]::StartNew()
 do {
-    $appProcess = Get-AppProcess
+    $appProcess = Get-AppProcess -Retries 2
     if (!$appProcess) { Start-Sleep -Milliseconds 200 }
 } until ($appProcess -or $timer.Elapsed.TotalSeconds -ge 10)
 if (!$appProcess) { throw 'No application PID within 10 seconds.' }
@@ -69,7 +135,7 @@ $reader.StartInfo.RedirectStandardError = $true
 foreach ($arg in 'logcat', "--pid=$appProcess", '-v', 'raw') { $reader.StartInfo.ArgumentList.Add($arg) }
 $seen = $false
 $captured = [Collections.Generic.List[string]]::new()
-$failed = $false
+$headset = $Profile -ne 'Gallery'
 $streamStarted = $false
 $lastWindow = 0
 try {
@@ -88,20 +154,17 @@ try {
             $captured.Add($marker)
             continue
         }
-        if ($line -match 'Fatal error:|Fatal signal \d+|FATAL EXCEPTION|Assertion failed:|Ensure condition failed:|Log(?:ButtonField|DreamXRSmoke|DreamGUIRenderer|VulkanRHI): Error:') {
-            $captured.Add($Matches[0])
-            $failed = $true
-        } elseif ($line -match 'XR_ERROR_\w+|xr\w+.*(?:failed|Error code)') {
-            if ($line -match 'XR_ERROR_\w+') { $captured.Add($Matches[0]) } else { $captured.Add('xrCall failed') }
-        } elseif ($line -match 'Meta Mobile OpenXR|VULKAN_ES3_1_ANDROID, bIsMobileMultiViewEnabled=\d|XRSmoke (?:ready|stereo=|click |failed).*|GALLERY (?:BEGIN|HITCHECK|RESULT|PASS|FAIL|XR ).*|Field space=.*') {
-            $captured.Add(($Matches[0] -replace ' dir=.*$', ''))
-        }
         if ($line -match 'XRSmoke stereo=|GALLERY XR stereo=') { $lastWindow = $timer.Elapsed.TotalSeconds }
-        if ($failed -or $line -match 'GALLERY (?:PASS|FAIL)|XRSmoke failed') { break }
+        if (Add-GalleryLogEntry $line $captured $headset) { break }
     }
     if (!$seen) { throw 'No matching per-launch marker. The capture is unverified.' }
-    if ($Profile -ne 'Gallery' -and ((Get-AppProcess) -ne $appProcess -or ($timer.Elapsed.TotalSeconds - $lastWindow) -gt 8)) {
-        throw 'Quest app exited, restarted or stopped reporting during capture.'
+    if ($headset) {
+        try {
+            if ((Get-AppProcess) -ne $appProcess) { $captured.Add('CAPTURE FAIL application exited or restarted') }
+        } catch {
+            $captured.Add('CAPTURE FAIL ambiguous final application process')
+        }
+        if (!$lastWindow -or ($timer.Elapsed.TotalSeconds - $lastWindow) -gt 8) { $captured.Add('CAPTURE FAIL missing recent telemetry') }
     }
 } finally {
     try {
@@ -112,7 +175,9 @@ try {
         Write-Host "Session log: $log"
     }
 }
-$result = & (Join-Path $PSScriptRoot 'TestMobileLog.ps1') -Profile $Profile -Log $log -Frames $Frames -Warmup $Warmup -Space $Space -Rows $Rows -ReportOnly
+$selection = @{}
+if ($Renderer) { $selection.Renderer = $Renderer }
+$result = & (Join-Path $PSScriptRoot 'TestMobileLog.ps1') -Profile $Profile -Log $log -Frames $Frames -Warmup $Warmup -Space $Space -Rows $Rows @selection -ReportOnly
 $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dest 'summary.json') -Encoding utf8
 $result
 if (!$result.Passed) { throw ($result.Issues -join ' ') }

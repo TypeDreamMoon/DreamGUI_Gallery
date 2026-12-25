@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory,ParameterSetName='File')][string]$Log,
     [Parameter(Mandatory,ParameterSetName='Memory')][string[]]$Lines,
     [ValidateSet('Screen','World','Both')][string]$Space = 'Both',
+    [ValidateSet('Mesh','Instanced','Gpu')][string]$Renderer,
     [ValidateSet('Immediate','Batched')][string]$Rows = 'Batched',
     [int]$Frames,
     [int]$Warmup,
@@ -16,6 +17,12 @@ Set-StrictMode -Version Latest
 if ($PSCmdlet.ParameterSetName -eq 'File') { $Lines = @(Get-Content -LiteralPath $Log -Encoding utf8) }
 $errorsFound = [Collections.Generic.List[string]]::new()
 $report = [ordered]@{ Profile=$Profile }
+if ($Profile -ne 'Quest') {
+    $report.RequestedRenderer = $Renderer
+    $report.Clock = @(($Lines -match 'GALLERY CLOCK ') -replace '^.*?GALLERY CLOCK ', 'GALLERY CLOCK ')
+    $report.Rect = @(($Lines -match 'GALLERY RECT ') -replace '^.*?GALLERY RECT ', 'GALLERY RECT ')
+}
+foreach ($issue in $Lines -match '^CAPTURE FAIL ') { $errorsFound.Add($issue) }
 $crashes = @($Lines -match 'Fatal error:|Fatal signal \d+|FATAL EXCEPTION|Assertion failed:|Ensure condition failed:|GALLERY FAIL|XRSmoke failed|Log(?:ButtonField|DreamXRSmoke|DreamGUIRenderer|VulkanRHI): Error:')
 if ($crashes.Count) { $errorsFound.Add("Failure markers detected ($($crashes.Count)).") }
 if ($Profile -in 'Quest','QuestWall') {
@@ -25,9 +32,27 @@ if ($Profile -in 'Quest','QuestWall') {
     $report.MetaMobile = [bool]($Lines -match 'Meta Mobile OpenXR')
     $report.VulkanMultiview = [bool]($Lines -match 'VULKAN_ES3_1_ANDROID, bIsMobileMultiViewEnabled=1')
     if (!$report.MetaMobile -or !$report.VulkanMultiview) { $errorsFound.Add('Meta Mobile OpenXR or Vulkan multi-view evidence missing.') }
-    $report.XrErrors = @($Lines -match 'XR_ERROR_\w+|xr\w+.*(?:failed|Error code)' | ForEach-Object {
-        if ($_ -match 'XR_ERROR_\w+') { $Matches[0] } else { 'XR call failed' }
-    })
+    # Preserve event order and the exact boundary between the two initial
+    # reporting windows and the later sample. An ensure and its XR result may
+    # appear on separate lines or on the same one.
+    $completed = 0
+    $events = [Collections.Generic.List[object]]::new()
+    foreach ($line in $Lines) {
+        if ($line -match 'XRSmoke stereo=|GALLERY XR stereo=') { $completed++; continue }
+        $phase = if ($completed -lt 2) { 'Startup' } else { 'Later' }
+        if ($line -match 'Ensure condition failed:') {
+            $events.Add([pscustomobject]@{ Phase=$phase; AfterWindows=$completed; Code='Ensure'; Call=$null })
+        }
+        if ($line -match 'XR_ERROR_\w+' -or $line -cmatch '\bxr[A-Z]\w+.*(?:failed|Error code)') {
+            $call = [regex]::Match($line, '\bxr[A-Z]\w+').Value
+            $name = [regex]::Match($line, 'XR_ERROR_\w+').Value
+            if (!$name) { $name = 'XR call failed' }
+            $events.Add([pscustomobject]@{ Phase=$phase; AfterWindows=$completed; Code=$name; Call=$call })
+        }
+    }
+    $report.XrEvents = $events.ToArray()
+    $report.XrErrors = @($events | Where-Object Code -ne 'Ensure' | ForEach-Object { $_.Code })
+    $report.Ensures = $events.Where({ $_.Code -eq 'Ensure' }).Count
     if ($report.XrErrors.Count) { $errorsFound.Add('OpenXR errors recorded, even if tracking later recovered.') }
     if ($Profile -eq 'Quest') {
         $clicks = [ordered]@{}
@@ -36,11 +61,60 @@ if ($Profile -in 'Quest','QuestWall') {
             if (!$clicks[$source]) { $errorsFound.Add("Missing $source click.") }
         }
         $report.Clicks = $clicks
+    } else {
+        $readyRenderer = $null
+        if ($ready.Count -eq 1 -and $ready[0] -match '\brenderer=(\w+)') { $readyRenderer = $Matches[1] }
+        $report.ReadyRenderer = $readyRenderer
+        if ($Renderer -and $Renderer -ne $readyRenderer) { $errorsFound.Add('The wall did not start with the requested renderer.') }
+        $sources = [ordered]@{ LEFT=0; RIGHT=0; GAZE=0; OTHER=0 }
+        $report.ClickEvents = @(foreach ($line in $Lines -match 'GALLERY XR click ') {
+            if ($line -notmatch 'GALLERY XR click source=(LEFT|RIGHT|GAZE|OTHER) index=(\d+) count=(\d+)\b' -or [int]$Matches[2] -ge 10000) {
+                $errorsFound.Add('Malformed wall click event.')
+                continue
+            }
+            $sources[$Matches[1]]++
+            [pscustomobject]@{ Source=$Matches[1]; Index=[int]$Matches[2]; Count=[int]$Matches[3] }
+        })
+        $report.ClickSources = $sources
     }
     $windows = @(foreach ($line in $Lines) {
-        if ($Profile -eq 'QuestWall' -and $line -match 'GALLERY XR stereo=(\d) tracked=(\d) preview=(\d) faces=(\d+) frames=(\d+) mean=([\d.]+) clicks=(\d+) motion=(\w+)') {
-            [pscustomobject]@{ Tracked=($Matches[1] -eq '1' -and $Matches[2] -eq '1'); Preview=($Matches[3] -ne '0')
-                Faces=[int]$Matches[4]; Frames=[int]$Matches[5]; AverageMs=[double]$Matches[6]; Clicks=[int]$Matches[7]; Motion=$Matches[8] }
+        if ($Profile -eq 'QuestWall' -and $line -match 'GALLERY XR stereo=') {
+            if ($line -notmatch 'GALLERY XR stereo=([01]) tracked=([01]) preview=([01]) faces=(\d+) frames=(\d+) mean=(\d+(?:\.\d+)?) clicks=(\d+) motion=(\w+)(.*)$') {
+                $errorsFound.Add('Malformed wall telemetry window.')
+                continue
+            }
+            $wall = [ordered]@{ Tracked=($Matches[1] -eq '1' -and $Matches[2] -eq '1'); Preview=($Matches[3] -ne '0')
+                Faces=[int]$Matches[4]; Frames=[int]$Matches[5]; AverageMs=[double]$Matches[6]; Clicks=[int]$Matches[7]; Motion=$Matches[8]
+                Paused=$null; Renderer=$readyRenderer; Gpu=$null; Cpu=$null; Animated=$null; Uploads=$null
+                P95Ms=$null; MaxMs=$null; PaintMs=$null; ManagerMs=$null }
+            $extra = $Matches[9].Trim()
+            # A legacy window ends at motion. Missing counters are unknown, never zero.
+            if ($extra) {
+                if ($extra -notmatch '^paused=([01]) renderer=(\w+) gpu=(\d+) cpu=(\d+) animated=(\d+(?:\.\d+)?) uploads=(\d+(?:\.\d+)?)(.*)$') {
+                    $errorsFound.Add('Malformed or incomplete wall renderer counters.')
+                    continue
+                }
+                $wall.Paused = $Matches[1] -eq '1'
+                $wall.Renderer = $Matches[2]
+                $wall.Gpu = [int]$Matches[3]
+                $wall.Cpu = [int]$Matches[4]
+                $wall.Animated = [double]$Matches[5]
+                $wall.Uploads = [double]$Matches[6]
+                $timing = $Matches[7].Trim()
+                if ($timing) {
+                    if ($timing -notmatch '^p95=(\d+(?:\.\d+)?) max=(\d+(?:\.\d+)?) paint=(\d+(?:\.\d+)?) manager=(\d+(?:\.\d+)?)$') {
+                        $errorsFound.Add('Malformed or incomplete wall timing fields.')
+                        continue
+                    }
+                    # Percentiles describe this window only. No cross-window P95
+                    # can be reconstructed from per-window summaries.
+                    $wall.P95Ms = [double]$Matches[1]
+                    $wall.MaxMs = [double]$Matches[2]
+                    $wall.PaintMs = [double]$Matches[3]
+                    $wall.ManagerMs = [double]$Matches[4]
+                }
+            }
+            [pscustomobject]$wall
         } elseif ($Profile -eq 'Quest' -and $line -match 'XRSmoke stereo=(\d) hmdTracked=(\d) preview=(\d).*?frames=(\d+) avgFrameMs=([\d.]+)') {
             [pscustomobject]@{ Tracked=($Matches[1] -eq '1' -and $Matches[2] -eq '1'); Preview=($Matches[3] -ne '0')
                 Frames=[int]$Matches[4]; AverageMs=[double]$Matches[5] }
@@ -55,11 +129,26 @@ if ($Profile -in 'Quest','QuestWall') {
     if ($later.Count) {
         if ($Profile -eq 'QuestWall') {
             $report.Clicks = $later[-1].Clicks
-            $report.ByMotion = @($later | Group-Object Motion | ForEach-Object {
+            # A click may arrive in the partial window just before collection ends.
+            if ($report.ClickEvents.Count) {
+                $report.Clicks = [math]::Max($report.Clicks, $report.ClickEvents[-1].Count)
+            }
+            $report.LaterSamples = $later
+            # A window records the state at report time. Keep the ordered samples
+            # for transitions, and weight per-frame averages by their frame count.
+            $report.ByMotion = @($later | Group-Object Motion,Paused,Renderer | ForEach-Object {
                 $group = $_.Group
                 $n = ($group | Measure-Object Frames -Sum).Sum
-                $ms = ($group | ForEach-Object { $_.Frames * $_.AverageMs } | Measure-Object -Sum).Sum
-                [pscustomobject]@{ Motion=$_.Name; Windows=$group.Count; Frames=$n; MeanMs=$(if ($n) { $ms / $n }) }
+                $summary = [ordered]@{ Motion=$group[0].Motion; Paused=$group[0].Paused; Renderer=$group[0].Renderer
+                    Windows=$group.Count; Frames=$n; MeanMs=$null; Gpu=$null; Cpu=$null; Animated=$null; Uploads=$null }
+                foreach ($key in 'MeanMs','Gpu','Cpu','Animated','Uploads') {
+                    $property = if ($key -eq 'MeanMs') { 'AverageMs' } else { $key }
+                    if (!$n -or $null -eq $group[0].$property) { continue }
+                    $total = 0.0
+                    foreach ($sample in $group) { $total += $sample.Frames * [double]$sample.$property }
+                    $summary[$key] = $total / $n
+                }
+                [pscustomobject]$summary
             })
             if ($later.Where({ $_.Faces -ne 10000 }).Count) { $errorsFound.Add('Incomplete wall geometry.') }
             if (!$report.Clicks) { $errorsFound.Add('No recorded wall interaction.') }
@@ -91,6 +180,10 @@ if ($Profile -in 'Quest','QuestWall') {
             $session = $Lines[([array]::IndexOf($Lines,$begin[0]))..([array]::IndexOf($Lines,$end[0]))]
             $results = @($session -match 'GALLERY RESULT ')
             if ($results.Count -ne $count) { $errorsFound.Add('Wrong number of results.') }
+            if ($Renderer -eq 'Mesh' -and $report.Rect.Count) { $errorsFound.Add('Unexpected instancing counters in a Mesh run.') }
+            if ($Renderer -in 'Instanced','Gpu' -and @($session -match "GALLERY RECT path=$Renderer\b").Count -ne $count) {
+                $errorsFound.Add('Missing RECT counters for the requested renderer.')
+            }
             foreach ($layout in $layouts) {
                 if (@($session -match "GALLERY HITCHECK space=$layout hits=5/5\b").Count -ne 1 -or
                     @($session -match "Field space=$layout buttons=10000 canvases=1\b").Count -ne 1) {

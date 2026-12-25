@@ -113,6 +113,13 @@ namespace GalleryStudio
 			{
 				return Flank(191.+36.*U,Side,(.201+.021*V)*U)+FVector(0,Side*.53,0);
 			});
+		}
+	}
+
+	void FSurface::Wing()
+	{
+		for (double Side : {-1.,1.})
+		{
 			Use(Trim);
 			Box({196.,Side*57.,86.},{9,4,12},Vinyl,FRotator(-18,0,0));
 		}

@@ -93,13 +93,15 @@ namespace GalleryStudio
 			auto Panel=[&](double Begin,double End,int32 N,bool bWhole)
 			{
 				Use(Coat);
-				Skin(N,bWhole?27:14,White,[=](double U,double V)
+				Skin(N,bWhole?32:14,White,[=](double U,double V)
 				{
 					return Deck(FMath::Lerp(Begin,End,U),Side*FMath::Lerp(bWhole?0.:.73,1.,V));
 				});
 				Skin(N,13,White,[=](double U,double V){ return Flank(FMath::Lerp(Begin,End,U),Side,V); });
 			};
-			Panel(-229,-94,90,true);
+			// Match the bonnet edge at |t|=.73 along the deck.
+			Panel(-229,-209,19,true);
+			Panel(-209,-94,78,false);
 			Panel(78,157,64,false);
 			Panel(157,227,64,true);
 			Use(Trim);
@@ -123,6 +125,40 @@ namespace GalleryStudio
 			Box({-1,Side*83,11.6},{201.,13.,7.6},Carbon);
 			Use(Coat,.74);
 			Box({1.,Side*90.,13.},{202.,2.8,2.6},White,FRotator(.86,0,0));
+		}
+		Use(Trim,.50);
+		Box({0,0,15},{442.,132.,12.},Carbon);
+		Box({0,0,23},{185.,153.,15.},Charcoal);
+		for (double X : {-Axle,Axle}) Box({X,0,30},{95.,129.,39.},Carbon);
+		Front();
+		Tail();
+		Cabin();
+		UnderHood();
+	}
+
+	void FSurface::Hood()
+	{
+		for (double Side : {-1.,1.})
+		{
+			Use(Coat);
+			Skin(78,24,White,[=](double U,double V)
+			{
+				return Deck(-209.+115.*U,.73*V*Side);
+			});
+			Use(Trim,.66);
+			Skin(56,16,Vinyl,[=](double U,double V)
+			{
+				return Deck(-209.+115.*U,.73*V*Side)-FVector(0,0,2.1);
+			});
+			for (double X : {-209.,-94.})
+				Skin(24,1,Carbon,[=](double U,double V)
+				{
+					return Deck(X,.73*U*Side)-FVector(0,0,2.1*V);
+				});
+			Skin(60,1,Charcoal,[=](double U,double V)
+			{
+				return Deck(-209.+115.*U,.73*Side)-FVector(0,0,2.1*V);
+			});
 			// Two narrow recessed cooling channels following the bonnet crease.
 			Use(Trim);
 			Skin(43,3,Carbon,[=](double U,double V)
@@ -143,12 +179,21 @@ namespace GalleryStudio
 				Rod(Deck(X,Side*.545)+FVector(0,0,.7),Deck(X+2.,Side*.627)+FVector(0,0,.86),.54,Charcoal,5);
 			}
 		}
-		Use(Trim,.50);
-		Box({0,0,15},{442.,132.,12.},Carbon);
-		Box({0,0,23},{185.,153.,15.},Charcoal);
-		for (double X : {-Axle,Axle}) Box({X,0,30},{95.,129.,39.},Carbon);
-		Front();
-		Tail();
-		Cabin();
+	}
+
+	void FSurface::UnderHood()
+	{
+		// Filled service bay when the bonnet lifts. Keep the tray clear of the outer body at rest.
+		Use(Trim);
+		Box({-151.,0.,39.},{114.,118.,21.},Carbon);
+		Box({-148.,0.,51.},{81.,83.,6.},Vinyl);
+		for (double Side : {-1.,1.})
+		{
+			Box({-145.,Side*49.,52.},{82.,8.,9.},Charcoal);
+			Box({-146.,Side*35.,54.5},{69.,6.,2.},0xf16c28);
+			Rod({-169.,Side*24.,55.},{-109.,Side*24.,56.},2.,0x606a77);
+		}
+		for (int32 I=0; I<10; ++I)
+			Box({-173.+I*6.,0.,55.8},{2.5,36,2.8},0x46505b);
 	}
 }

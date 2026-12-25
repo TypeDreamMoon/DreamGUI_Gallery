@@ -55,6 +55,9 @@ namespace GalleryStudio
 		void Wheel(double Side);
 		void Doors(double Side);
 		void Shell();
+		void Hood();
+		void UnderHood();
+		void Wing();
 		void Front();
 		void Tail();
 		void Cabin();

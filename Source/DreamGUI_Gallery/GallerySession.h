@@ -137,6 +137,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	EGalleryRenderer TourRenderer = EGalleryRenderer::Mesh;
 	int32 TourFrame = 0;
 	int32 MovieFrame = 0;
+	double ResultsCaptureTime = 0.;
 	FString TourDirectory;
 	bool IsRecording() const;
 	void DriveTour();

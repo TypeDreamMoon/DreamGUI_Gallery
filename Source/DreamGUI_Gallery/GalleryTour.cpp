@@ -122,7 +122,14 @@ void FGallerySession::DriveTour()
 	Expect(451, bBatchRows, TEXT("batched uploads"));
 	Control(452, 1690, 935); // run a real 10-case comparison
 	Expect(457, Step == EGalleryStep::Done && Results.Num() == 10 && Scorecard && bTilt, TEXT("comparison and restored tilt"));
-	if (Frame == 459) Shot(TEXT("Results.png"));
+	// At high frame rates the first few frames can arrive before the font worker
+	// finishes glyphs used only by the scorecard. Wait in the viewer, outside the run.
+	if (Frame == 458) ResultsCaptureTime = FPlatformTime::Seconds() + .35;
+	if (Frame == 459)
+	{
+		if (FPlatformTime::Seconds() < ResultsCaptureTime) return;
+		Shot(TEXT("Results.png"));
+	}
 	Control(461, 760, 530); // close the scorecard
 	Expect(466, !Scorecard, TEXT("dismiss results"));
 	Control(467, 1845, 781); // static before switching to the heavy layout

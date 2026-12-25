@@ -83,6 +83,21 @@ void AGalleryButtonWall::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
+void AGalleryButtonWall::ShowExhibit(EGalleryPage Destination)
+{
+	if (Destination > EGalleryPage::Cargo) return;
+	if (!Session || !Session->bReady) { InitialExhibit = Destination; return; }
+	if (!Session->Showcase || Session->Running()) return;
+	Session->Showcase->bHelp = false;
+	Session->Showcase->Go(Destination);
+}
+
+EGalleryPage AGalleryButtonWall::GetCurrentExhibit() const
+{
+	if (!Session || !Session->bReady) return InitialExhibit;
+	return Session->Showcase ? Session->Showcase->Page : EGalleryPage::Buttons;
+}
+
 void AGalleryButtonWall::SelectSpace(EGallerySpace NewSpace)
 {
 	if (Session && Session->bReady && !Session->Running()) Session->Queue(static_cast<EGalleryAction>(NewSpace));

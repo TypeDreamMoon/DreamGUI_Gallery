@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GalleryDrawing.h"
+#include "GalleryTypes.h"
 #include "DreamUIRender/DreamUIRenderStats.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -8,11 +9,6 @@ struct FGallerySession;
 class UDreamWorldBatch;
 class UDreamPointerEventData;
 class UDreamProgressBar;
-
-enum class EGalleryPage : uint8
-{
-	Home, Buttons, Flight, Motion, Signals, Type, Cargo
-};
 
 struct FGalleryFlight
 {

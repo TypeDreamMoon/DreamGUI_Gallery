@@ -27,6 +27,17 @@ class DREAMGUI_GALLERY_API AGalleryButtonWall : public AActor
 public:
 	AGalleryButtonWall();
 
+	/** Interactive entry point. Automated runs and the headset own their own startup. */
+	UPROPERTY(EditAnywhere, Category = "Gallery")
+	EGalleryPage InitialExhibit = EGalleryPage::Home;
+
+	/** Navigate on the next tick so input dispatch can finish on the old tree. */
+	UFUNCTION(BlueprintCallable, Category = "Gallery")
+	void ShowExhibit(EGalleryPage Destination);
+
+	UFUNCTION(BlueprintPure, Category = "Gallery")
+	EGalleryPage GetCurrentExhibit() const;
+
 	UPROPERTY(EditAnywhere, Category = "Gallery")
 	EGallerySpace StartSpace = EGallerySpace::Screen;
 

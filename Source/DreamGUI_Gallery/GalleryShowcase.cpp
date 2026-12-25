@@ -28,7 +28,7 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 	}
 	FString Open;
 	const bool bDirect = FParse::Value(Args, TEXT("GalleryExhibit="), Open);
-	EGalleryPage Requested = EGalleryPage::Home;
+	EGalleryPage Requested = S.Owner.InitialExhibit;
 	if (bDirect)
 	{
 		const TCHAR* Names[] = { TEXT("home"), TEXT("buttons"), TEXT("flight"), TEXT("motion"),
@@ -122,7 +122,7 @@ void FGalleryShowcase::Mount(EGalleryPage Destination)
 	Next.Reset();
 	bRebuild = false;
 	Page = Destination;
-	S.bAction = false;
+	if (Page != EGalleryPage::Buttons) S.bAction = false;
 	S.HoverControl = -1;
 	S.PreviousTick = S.NextHud = 0.;
 	S.LiveFrames.Reset();

@@ -39,6 +39,18 @@ void FGallerySession::Queue(EGalleryAction Action)
 {
 	// Input callbacks can still be walking a tree that this action will replace.
 	if (bSpatial || (Running() && Action != EGalleryAction::Compare)) return;
+	// The original Blueprint API can also enter the benchmark from an exhibit.
+	if (Showcase && Showcase->Page != EGalleryPage::Buttons)
+	{
+		Showcase->bHelp = false;
+		Showcase->Go(EGalleryPage::Buttons);
+		if (Action <= EGalleryAction::Split) { Space = EGallerySpace(Action); return; }
+		if (Action >= EGalleryAction::Wave && Action <= EGalleryAction::Color)
+		{
+			SelectMotion(EGalleryMotion(int32(Action) - int32(EGalleryAction::Wave)));
+			return;
+		}
+	}
 	PendingAction = Action;
 	bAction = true;
 }

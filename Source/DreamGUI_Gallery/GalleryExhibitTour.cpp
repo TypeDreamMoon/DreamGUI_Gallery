@@ -204,7 +204,28 @@ void FGalleryShowcase::TestTick()
 	Tap(912, 936, 57);
 	if (At == 925) Check(!bInspect && !InfoLeft && !InfoRight && !InspectedNodes, TEXT("release inspector"));
 	Tap(930, 585, 57);
-	if (At == 945)
+	// Also exercise the retained Blueprint entry points and a synthetic touch.
+	if (At == 943) S.Owner.ShowExhibit(EGalleryPage::Cargo);
+	if (At == 952)
+	{
+		Check(S.Owner.GetCurrentExhibit() == EGalleryPage::Cargo && Cargo.Items[9] == 4, TEXT("Blueprint navigation restores inventory"));
+		S.Input->QueuePointerButton(7368, Pixel(1101, 391), true, EDreamUIMouseButtonType::Left, true);
+	}
+	if (At == 954) S.Input->QueuePointerButton(7368, Pixel(1101, 391), false, EDreamUIMouseButtonType::Left, true);
+	if (At == 963)
+	{
+		Check(Cargo.Selected == 9, TEXT("touch selects equipment"));
+		S.Input->RetirePointer(7368);
+		S.Owner.SelectSpace(EGallerySpace::World);
+		S.Owner.SelectMotion(EGalleryMotion::Spin);
+	}
+	if (At == 978)
+	{
+		Check(Page == EGalleryPage::Buttons && S.Space == EGallerySpace::World && S.Motion == EGalleryMotion::Spin &&
+			S.Owner.GetButtonCount() == 10000 && S.VerifyDrawnFaces() == 10000, TEXT("legacy Blueprint layout and motion"));
+		S.Owner.ShowExhibit(EGalleryPage::Home);
+	}
+	if (At == 999)
 	{
 		Check(Page == EGalleryPage::Home && !WorldDisplay.IsValid() && !S.Input->GetTextTarget(), TEXT("clean exit to home"));
 		if (S.bRequestExit) return;

@@ -4,6 +4,18 @@
 #include "GalleryTypes.generated.h"
 
 UENUM(BlueprintType)
+enum class EGalleryPage : uint8
+{
+	Home,
+	Buttons UMETA(DisplayName = "01 - 10,000 Buttons"),
+	Flight UMETA(DisplayName = "02 - Flight deck"),
+	Motion UMETA(DisplayName = "03 - Motion lab"),
+	Signals UMETA(DisplayName = "04 - Signal atlas"),
+	Type UMETA(DisplayName = "05 - Type studio"),
+	Cargo UMETA(DisplayName = "06 - Cargo bay")
+};
+
+UENUM(BlueprintType)
 enum class EGallerySpace : uint8
 {
 	Screen,

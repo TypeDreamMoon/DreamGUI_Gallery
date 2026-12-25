@@ -1,4 +1,5 @@
 #include "GalleryShowcase.h"
+#include "GalleryInspection.h"
 #include "GallerySession.h"
 
 #include "Controls/DreamSlider.h"
@@ -21,6 +22,7 @@ void FGalleryShowcase::BeginInspection()
 	}
 	if (Harbor) Harbor->Collect(Widgets);
 	if (Studio) Studio->Collect(Widgets);
+	if (Inspection) Inspection->Collect(Widgets);
 	InspectedNodes = Widgets.Num();
 	InspectStart = FPlatformTime::Seconds();
 	InspectFrames = 0;

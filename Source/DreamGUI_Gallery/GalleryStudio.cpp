@@ -1,4 +1,5 @@
 #include "GalleryShowcase.h"
+#include "GalleryInspection.h"
 #include "GallerySession.h"
 
 #include "Core/Components/DreamCanvas.h"
@@ -20,14 +21,14 @@ void FGalleryShowcase::SaveStudioPhoto()
 	if (!Studio || Studio->SaveFrame>=0 || Car.bPhoto || FScreenshotRequest::IsScreenshotRequested()) return;
 	const auto* Client=S.Owner.GetWorld()->GetGameViewport();
 	const auto* Viewport=Client?Client->Viewport:nullptr;
-	const FString Folder=bStudioTest?Shots:FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("GalleryPhotos"));
+	const FString Folder=(bStudioTest || bLabTest)?Shots:FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("GalleryPhotos"));
 	if (!Viewport || Viewport->GetSceneHDREnabled() || !IFileManager::Get().MakeDirectory(*Folder,true))
 	{
 		Studio->bSaved=false;
 		Studio->NoticeUntil=Age+3.;
 		return;
 	}
-	const FString Name=bStudioTest?TEXT("Photo.png"):
+	const FString Name=(bStudioTest || bLabTest)?TEXT("Photo.png"):
 		TEXT("AuraGT-")+Car.PaintColor().ToHex().Left(6)+TEXT("-")+FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"))+
 		TEXT("-")+FGuid::NewGuid().ToString().Left(8)+TEXT(".png");
 	Studio->PhotoFile=Folder/Name;
@@ -61,14 +62,26 @@ void FGalleryShowcase::StudioInput(double Delta)
 	auto Hold=[&](const FKey& K) { return S.Player->IsInputKeyDown(K)?1.:0.; };
 	const FKey PaintKeys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
 	for (int32 I=0; I<UE_ARRAY_COUNT(PaintKeys); ++I)
-		if (Down(PaintKeys[I])) Car.Color=I;
+		if (Down(PaintKeys[I]))
+		{
+			if (Inspection && Inspection->bOpen) Inspection->SelectColor(I);
+			else if (Car.bLab && !Car.bWave) Car.BeginWave(I,{-152.,0.,65.});
+			else if (!Car.bLab) Car.Color=I;
+		}
+	if (Inspection && Down(EKeys::E)) Inspection->ToggleExplosion();
+	if (Car.bLab && Down(EKeys::T)) Car.bGuides=!Car.bGuides;
 	if (Down(EKeys::L)) Car.bLights=!Car.bLights;
-	if (Down(EKeys::O)) Car.bDoors=!Car.bDoors;
+	if (Down(EKeys::O))
+	{
+		Car.bExplode=false;
+		Car.bDoors=!Car.bDoors;
+	}
 	if (Down(EKeys::M)) Car.bSatin=!Car.bSatin;
 	if (Down(EKeys::SpaceBar)) Car.bSpin=!Car.bSpin;
 	if (Down(EKeys::MouseScrollUp) || Down(EKeys::Add)) Car.TargetRange-=65.;
 	if (Down(EKeys::MouseScrollDown) || Down(EKeys::Subtract)) Car.TargetRange+=65.;
-	const double Spin=Hold(EKeys::Right)-Hold(EKeys::Left)+S.Player->GetInputAnalogKeyState(EKeys::Gamepad_RightX);
+	const double Spin=Hold(EKeys::Right)-Hold(EKeys::Left)+S.Player->GetInputAnalogKeyState(EKeys::Gamepad_RightX)
+		+(S.bLabXR?S.Player->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Thumbstick_X):0.f);
 	const double Crane=Hold(EKeys::Up)-Hold(EKeys::Down)+S.Player->GetInputAnalogKeyState(EKeys::Gamepad_RightY);
 	if (FMath::Abs(Spin)+FMath::Abs(Crane)>.12)
 	{
@@ -78,16 +91,40 @@ void FGalleryShowcase::StudioInput(double Delta)
 	}
 	auto& Id=Studio->Drag;
 	const auto* Held=Id==INDEX_NONE?nullptr:S.Input->FindPointerEventData(Id);
-	if (!Held || !Held->bNowIsTriggerPressed) Id=INDEX_NONE;
+	if (Id!=INDEX_NONE && (!Held || !Held->bNowIsTriggerPressed))
+	{
+		if (Inspection)
+		{
+			// A lifted finger is retired by the event queue before the next actor
+			// tick. A cancelled pointer has no matching release timestamp.
+			const auto* Up=Inspection->Captured.Get();
+			const bool bRelease=Up && (!Held || Up==Held) && Up->ReleaseTime>=Up->PressTime && !Up->bNowIsTriggerPressed;
+			if (bRelease) Inspection->MovePointer(PointerPosition(Up));
+			Inspection->EndPointer(bRelease && !Up->PressWidget && !Up->bIsDragging);
+			Inspection->Captured.Reset();
+		}
+		Id=INDEX_NONE;
+	}
 	for (const auto& Pair : S.Input->GetPointerEventDataMap())
 	{
 		const auto* P=Pair.Value.Get();
 		if (!P || !P->bNowIsTriggerPressed || P->PressWidget || (Id!=INDEX_NONE && Pair.Key!=Id)) continue;
+		if (Inspection && (Pair.Key==2000 || Pair.Key==2001)) continue;
 		const FVector2D Now=PointerPosition(P);
 		if (Id==INDEX_NONE)
 		{
 			Id=Pair.Key;
 			Studio->Last=Now;
+			if (Inspection)
+			{
+				Inspection->Captured=Pair.Value.Get();
+				Inspection->BeginPointer(Now);
+			}
+		}
+		if (Inspection)
+		{
+			Inspection->MovePointer(Now);
+			if (!Inspection->bDrag) break;
 		}
 		const FVector2D Diff=Now-Studio->Last;
 		Studio->Last=Now;
@@ -108,6 +145,7 @@ void FGalleryShowcase::Showroom()
 	if (!Studio)
 	{
 		Studio=MakeShared<FGalleryStudioScene>(S,Car);
+		Studio->bTracked=S.bLabXR;
 		if (!Studio->Build())
 		{
 			Studio->Release();
@@ -120,8 +158,20 @@ void FGalleryShowcase::Showroom()
 	{
 		if (Studio->SaveFrame<0) StudioInput(Delta);
 		Studio->Step(Delta);
+		if (Inspection) Inspection->Update(Delta);
 		UpdateStudioPhoto();
 	});
+	if (Car.bLab)
+	{
+		Inspection=MakeShared<FGalleryInspection>(*this,*Studio);
+		if (!Inspection->Build())
+		{
+			Inspection->Release();
+			Inspection.Reset();
+			S.Failure(TEXT("Cannot assemble inspection widgets or surface data"));
+		}
+		return;
+	}
 	using FPanel=FGalleryStudioScene::FPanel;
 	auto Plane=[&](FPanel& Panel, const TCHAR* Name, double W,double H)->UDreamWidget*
 	{
@@ -152,6 +202,7 @@ void FGalleryShowcase::Showroom()
 	// Screen layer: application navigation only. All vehicle choices live in 3D.
 	Button(51,43,225,68,L(TEXT("<   Gallery      G"),TEXT("<    返回展厅     G")),[this](){Go(EGalleryPage::Home);},Card,Paper);
 	Text(302,77,464,22,L(TEXT("08    /    Design studio"),TEXT("08    /    跑车定制展厅")),Ice,true);
+	Button(744,43,220,68,L(TEXT("Interactive lab"),TEXT("交互实验室")),[this]() { Car.SwitchMode(); bRebuild=true; },Card,GalleryInk::Sand,21);
 	auto* CameraButton=Button(977,43,222,68,TEXT(""),[this]() { SaveStudioPhoto(); },Card,Ice,22);
 	Animate.Add([this,CameraButton](double)
 	{

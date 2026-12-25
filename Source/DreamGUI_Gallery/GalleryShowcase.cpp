@@ -1,5 +1,6 @@
 #include "GalleryShowcase.h"
 #include "GallerySession.h"
+#include "GalleryInspection.h"
 
 #include "Controls/DreamTextInput.h"
 #include "Engine/Engine.h"
@@ -39,7 +40,9 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 	bTest = FParse::Param(Args, TEXT("GalleryExhibitTest")) && !GIsEditor;
 	bHarborTest = FParse::Param(Args, TEXT("GalleryHarborTest")) && !GIsEditor && !bTest;
 	bStudioTest = FParse::Param(Args,TEXT("GalleryStudioTest")) && !GIsEditor && !bTest && !bHarborTest;
-	if (bTest || bHarborTest || bStudioTest) S.bExit = true;
+	bLabTest = FParse::Param(Args,TEXT("GalleryLabTest")) && !GIsEditor && !bTest && !bHarborTest && !bStudioTest;
+	bLabMovie=bLabTest && FParse::Param(Args,TEXT("GalleryLabMovie"));
+	if (bTest || bHarborTest || bStudioTest || bLabTest) S.bExit = true;
 	bReel = (bTest && FParse::Param(Args, TEXT("GalleryExhibitMovie"))) || (bStudioTest && FParse::Param(Args, TEXT("GalleryStudioMovie")));
 	bChinese = FInternationalization::Get().GetCurrentLanguage()->GetTwoLetterISOLanguageName() == TEXT("zh");
 	FString Language;
@@ -55,17 +58,20 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 	FString Open;
 	const bool bDirect = FParse::Value(Args, TEXT("GalleryExhibit="), Open);
 	EGalleryPage Requested = S.Owner.InitialExhibit;
+	Car.bLab=!bStudioTest && !Open.Equals(TEXT("showroom"),ESearchCase::IgnoreCase)
+		&& !Open.Equals(TEXT("studio"),ESearchCase::IgnoreCase);
+	if (Car.bLab) Car.Color=1;
 	if (bDirect)
 	{
 		const TCHAR* Names[] = { TEXT("home"), TEXT("buttons"), TEXT("flight"), TEXT("motion"),
 			TEXT("signals"), TEXT("type"), TEXT("cargo"), TEXT("harbor"), TEXT("studio") };
-		if (Open.Equals(TEXT("car"),ESearchCase::IgnoreCase) || Open.Equals(TEXT("showroom"),ESearchCase::IgnoreCase)) Open = TEXT("studio");
+		if (Open.Equals(TEXT("lab"),ESearchCase::IgnoreCase) || Open.Equals(TEXT("car"),ESearchCase::IgnoreCase) || Open.Equals(TEXT("showroom"),ESearchCase::IgnoreCase)) Open = TEXT("studio");
 		int32 Found = INDEX_NONE;
 		for (int32 I=0; I<UE_ARRAY_COUNT(Names); ++I)
 			if (Open.Equals(Names[I], ESearchCase::IgnoreCase) || Open == FString::FromInt(I)) Found = I;
 		if (Found == INDEX_NONE)
 		{
-			S.Failure(TEXT("GalleryExhibit must be home, buttons, flight, motion, signals, type, cargo, harbor or studio"));
+			S.Failure(TEXT("GalleryExhibit must be home, buttons, flight, motion, signals, type, cargo, harbor, lab or studio"));
 			return false;
 		}
 		Requested = EGalleryPage(Found);
@@ -75,13 +81,19 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 	{
 		Requested = EGalleryPage::Buttons;
 	}
-	Mount((bTest || bHarborTest || bStudioTest) ? EGalleryPage::Home : Requested);
+	if (S.bLabXR)
+	{
+		Car.bLab=true;
+		Requested=EGalleryPage::Studio;
+	}
+	Mount((bTest || bHarborTest || bStudioTest || bLabTest) ? EGalleryPage::Home : Requested);
 	return S.Error.IsEmpty();
 }
 
 void FGalleryShowcase::Release(bool bKeepStudio)
 {
 	++Epoch;
+	if (Inspection) { Inspection->Release(); Inspection.Reset(); }
 	if (!bKeepStudio) SceneSmoothing.Reset();
 	if (Studio)
 	{
@@ -124,7 +136,7 @@ void FGalleryShowcase::Release(bool bKeepStudio)
 void FGalleryShowcase::Shutdown()
 {
 	Release();
-	if ((bTest || bHarborTest || bStudioTest) && S.Input.IsValid())
+	if ((bTest || bHarborTest || bStudioTest || bLabTest) && S.Input.IsValid())
 	{
 		for (const int32 Id : { 7367, 7368 })
 			if (S.Input->FindPointerEventData(Id)) S.Input->RetirePointer(Id);
@@ -134,6 +146,14 @@ void FGalleryShowcase::Shutdown()
 void FGalleryShowcase::Go(EGalleryPage Destination)
 {
 	if (!S.Running() && !S.bRequestExit) Next = Destination;
+}
+
+void FGalleryShowcase::ResetStudio()
+{
+	const bool bKeepLab=Car.bLab;
+	Car={};
+	Car.bLab=bKeepLab;
+	if (bKeepLab) Car.Color=1;
 }
 
 void FGalleryShowcase::ResetPage()
@@ -146,7 +166,7 @@ void FGalleryShowcase::ResetPage()
 	case EGalleryPage::Type: Print = {}; break;
 	case EGalleryPage::Cargo: Cargo = {}; break;
 	case EGalleryPage::Harbor: Bay = {}; break;
-	case EGalleryPage::Studio: Car = {}; break;
+	case EGalleryPage::Studio: ResetStudio(); break;
 	default: return;
 	}
 	bRebuild = true;
@@ -227,6 +247,12 @@ void FGalleryShowcase::NavKeys()
 {
 	if (!S.Player.IsValid() || S.Running() || (S.Input.IsValid() && S.Input->GetTextTarget())) return;
 	auto KeyDown = [&](const FKey& Button) { return S.Player->WasInputKeyJustPressed(Button); };
+	if (Inspection && Inspection->bOpen && (KeyDown(EKeys::Escape) || KeyDown(EKeys::RightMouseButton)))
+	{
+		Inspection->Dismiss();
+		return;
+	}
+	if (S.bLabXR) return;
 	if (KeyDown(EKeys::G) || KeyDown(EKeys::Escape) || KeyDown(EKeys::Gamepad_FaceButton_Right))
 	{
 		if (Page != EGalleryPage::Home || bHelp) { bHelp = false; Go(EGalleryPage::Home); }
@@ -238,6 +264,11 @@ void FGalleryShowcase::NavKeys()
 	if (Page == EGalleryPage::Buttons) return;
 	if (KeyDown(EKeys::R)) ResetPage();
 	if (KeyDown(EKeys::D)) { bInspect = !bInspect; Bay.bPhoto = Car.bPhoto = false; bRebuild = true; }
+	if (Page == EGalleryPage::Studio && KeyDown(EKeys::Tab) && Studio && Studio->SaveFrame<0)
+	{
+		Car.SwitchMode();
+		bRebuild=true;
+	}
 	if (Page == EGalleryPage::Studio && KeyDown(EKeys::P)) SaveStudioPhoto();
 	if (Page == EGalleryPage::Studio && KeyDown(EKeys::H) && Studio && Studio->SaveFrame<0) { Car.bPhoto = !Car.bPhoto; bRebuild = true; }
 	if (Page == EGalleryPage::Harbor && KeyDown(EKeys::H)) { Bay.bPhoto = !Bay.bPhoto; bRebuild = true; }
@@ -287,13 +318,14 @@ bool FGalleryShowcase::Tick(float Seconds)
 	const bool bRecordingStudio = bReel && bStudioTest && Frame==1006 && ReelFrames<600;
 	if (bRecordingStudio) StudioReel();
 	if (Next.IsSet() || bRebuild) Mount(Next.Get(Page));
-	const double Delta = (bTest || bHarborTest || bStudioTest) ? ((bRecordingStudio || (bReel && bTest)) ? 1./30. : 1./60.) : FMath::Clamp(double(Seconds), 0., .075);
+	const double Delta = (bTest || bHarborTest || bStudioTest || bLabTest) ? ((bRecordingStudio || (bReel && bTest)) ? 1./30. : 1./60.) : FMath::Clamp(double(Seconds), 0., .075);
 	Age += Delta;
 	for (auto& Update : Animate) Update(Delta);
 	if (bInspect && Root) UpdateInspection(false);
 	if (bTest) TestTick();
 	if (bHarborTest) HarborTestTick();
 	if (bStudioTest) StudioTestTick();
+	if (bLabTest) LabTestTick();
 	return Page != EGalleryPage::Buttons;
 }
 
@@ -379,7 +411,7 @@ void FGalleryShowcase::Help()
 		L(TEXT("Type in the field. Set the size, weight, alignment and colour."), TEXT("直接输入标题，调整字号、字重、对齐与配色。")),
 		L(TEXT("Drag to a slot, or tap any two slots. Drop outside to cancel."), TEXT("拖放或依次点按两个格子进行交换，拖出格子即可取消。")),
 		L(TEXT("Drag to orbit. Pick the light, mill or boat. N shifts to night."), TEXT("拖动环视，点击灯塔、风车或帆船。按 N 切换昼夜。")),
-		L(TEXT("Tap a paint chip. Drag to turn the car. O opens the doors."), TEXT("点色板换车漆，拖动旋转车身，按 O 打开车门。"))
+		L(TEXT("Tap the body for paint. E separates parts. Tab switches studios."), TEXT("点车身唤出色轮，E 拆展，Tab 切换到展台。"))
 	};
 	for (int32 I=0; I<UE_ARRAY_COUNT(Tips); ++I)
 	{

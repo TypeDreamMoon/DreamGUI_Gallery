@@ -51,7 +51,18 @@ $logData = $headers + @(
     ($first + ' paused=0 renderer=Mesh gpu=0 cpu=10000 animated=0 uploads=0'),
     'GALLERY XR click source=GAZE index=9999 count=1', 'GALLERY XR click source=OTHER index=0 count=2'
 )
-$wallReport = & $parser -Profile QuestWall -Lines $logData -Renderer Gpu -ReportOnly
+$wallReport = & $parser -Profile QuestWall -Lines $logData -ReportOnly
+$fixedData = $headers + @(($first + $running), ($first + $busy), ($second + $running))
+$requested = & $runner -Profile QuestWall -Windows 3 -Renderer Gpu -DryRun
+if ($requested.Windows -ne 3 -or !(& $parser -Profile QuestWall -Lines $fixedData -Renderer Gpu -Windows 3 -ReportOnly).Passed) {
+    throw 'A full three-window GPU capture must pass.'
+}
+if ((& $parser -Profile QuestWall -Lines $fixedData -Windows 4 -ReportOnly).Passed -or
+    (& $parser -Profile QuestWall -Lines $logData -Renderer Gpu -ReportOnly).Passed -or
+    (& $parser -Profile QuestWall -Lines ($fixedData -replace 'animated=\S+', 'animated=0') -Renderer Gpu -ReportOnly).Passed -or
+    (& $parser -Profile QuestWall -Lines ($fixedData -replace 'gpu=10000 cpu=0', 'gpu=0 cpu=10000') -Renderer Gpu -ReportOnly).Passed) {
+    throw 'Short, mixed or unconfirmed GPU run incorrectly passed.'
+}
 $wave = @($wallReport.ByMotion | Where-Object { $_.Motion -eq 'Wave' -and !$_.Paused -and $_.Renderer -eq 'Gpu' })
 if (!$wallReport.Passed -or $wallReport.ByMotion.Count -ne 4 -or $wave.Count -ne 1 -or $wave[0].Frames -ne 300 -or
     $wave[0].Gpu -ne 10000 -or $wave[0].Animated -ne 19999.5 -or $wave[0].Uploads -ne 1.5 -or

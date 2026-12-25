@@ -10,6 +10,7 @@ param(
     [ValidateSet('Immediate','Batched')][string]$Rows = 'Batched',
     [int]$Frames,
     [int]$Warmup,
+    [ValidateRange(3,1800)][Alias('Windows')][int]$RequestedWindows,
     [switch]$ReportOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -17,6 +18,7 @@ Set-StrictMode -Version Latest
 if ($PSCmdlet.ParameterSetName -eq 'File') { $Lines = @(Get-Content -LiteralPath $Log -Encoding utf8) }
 $errorsFound = [Collections.Generic.List[string]]::new()
 $report = [ordered]@{ Profile=$Profile }
+if ($RequestedWindows -and $Profile -eq 'Gallery') { throw 'Window counts apply to headset captures only.' }
 if ($Profile -ne 'Quest') {
     $report.RequestedRenderer = $Renderer
     $report.Clock = @(($Lines -match 'GALLERY CLOCK ') -replace '^.*?GALLERY CLOCK ', 'GALLERY CLOCK ')
@@ -121,6 +123,10 @@ if ($Profile -in 'Quest','QuestWall') {
         }
     })
     $report.WindowCount = $windows.Count
+    if ($RequestedWindows) {
+        $report.RequestedWindows = $RequestedWindows
+        if ($windows.Count -ne $RequestedWindows) { $errorsFound.Add('Window count did not match the requested capture length.') }
+    }
     $report.Startup = @($windows | Select-Object -First 2)
     $later = @($windows | Select-Object -Skip 2)
     $report.LaterWindows = $later.Count
@@ -134,6 +140,12 @@ if ($Profile -in 'Quest','QuestWall') {
                 $report.Clicks = [math]::Max($report.Clicks, $report.ClickEvents[-1].Count)
             }
             $report.LaterSamples = $later
+            if ($Renderer -and $later.Where({ $_.Renderer -ne $Renderer }).Count) {
+                $errorsFound.Add('Renderer changed during a fixed-path wall capture.')
+            }
+            if ($Renderer -eq 'Gpu' -and $later.Where({ $_.Gpu -ne 10000 -or $_.Cpu -ne 0 -or $_.Animated -le 0 }).Count) {
+                $errorsFound.Add('The requested GPU wall needs 10,000 bindings and animated draw evidence in every measured window.')
+            }
             # A window records the state at report time. Keep the ordered samples
             # for transitions, and weight per-frame averages by their frame count.
             $report.ByMotion = @($later | Group-Object Motion,Paused,Renderer | ForEach-Object {

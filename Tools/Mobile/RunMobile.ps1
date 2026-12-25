@@ -10,6 +10,7 @@ param(
     [ValidateRange(10,6000)][int]$Frames = 30,
     [ValidateRange(5,1200)][int]$Warmup = 10,
     [ValidateRange(10,3600)][int]$Seconds = 120,
+    [ValidateRange(3,1800)][int]$Windows,
     [ValidatePattern('^[a-zA-Z_][\w.]*$')][string]$Activity,
     [string]$Adb = 'adb.exe',
     [switch]$Run,
@@ -18,6 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($Run -and $DryRun) { throw 'Choose -Run or -DryRun.' }
+if ($Windows -and $Profile -eq 'Gallery') { throw 'Window counts apply to headset captures only.' }
 if (!$Activity) {
     $Activity = if ($Profile -eq 'Gallery') { 'com.epicgames.unreal.SplashActivity' } else { 'com.epicgames.unreal.GameActivity' }
 }
@@ -87,7 +89,7 @@ function Add-GalleryLogEntry([string]$Line, [Collections.Generic.List[string]]$L
 }
 
 if (!$Run) {
-    [pscustomobject]@{ Package=$app; Activity=$Activity; Cmdline=$cmdline; Seconds=$Seconds }
+    [pscustomobject]@{ Package=$app; Activity=$Activity; Cmdline=$cmdline; Seconds=$Seconds; Windows=$Windows }
     return
 }
 # Use adb's ANDROID_SERIAL selection. Never print the device identifier or raw adb diagnostics.
@@ -138,6 +140,8 @@ $captured = [Collections.Generic.List[string]]::new()
 $headset = $Profile -ne 'Gallery'
 $streamStarted = $false
 $lastWindow = 0
+$completedWindows = 0
+$windowPattern = if ($Profile -eq 'Quest') { 'XRSmoke stereo=' } else { 'GALLERY XR stereo=' }
 try {
     $streamStarted = $reader.Start()
     if (!$streamStarted) { throw 'Cannot start logcat.' }
@@ -154,11 +158,16 @@ try {
             $captured.Add($marker)
             continue
         }
-        if ($line -match 'XRSmoke stereo=|GALLERY XR stereo=') { $lastWindow = $timer.Elapsed.TotalSeconds }
         if (Add-GalleryLogEntry $line $captured $headset) { break }
+        if ($headset -and $line -match $windowPattern) {
+            $lastWindow = $timer.Elapsed.TotalSeconds
+            $completedWindows++
+            if ($Windows -and $completedWindows -ge $Windows) { break }
+        }
     }
     if (!$seen) { throw 'No matching per-launch marker. The capture is unverified.' }
     if ($headset) {
+        if ($Windows -and $completedWindows -ne $Windows) { $captured.Add("CAPTURE FAIL expected $Windows windows, received $completedWindows") }
         try {
             if ((Get-AppProcess) -ne $appProcess) { $captured.Add('CAPTURE FAIL application exited or restarted') }
         } catch {
@@ -177,6 +186,7 @@ try {
 }
 $selection = @{}
 if ($Renderer) { $selection.Renderer = $Renderer }
+if ($Windows) { $selection.Windows = $Windows }
 $result = & (Join-Path $PSScriptRoot 'TestMobileLog.ps1') -Profile $Profile -Log $log -Frames $Frames -Warmup $Warmup -Space $Space -Rows $Rows @selection -ReportOnly
 $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dest 'summary.json') -Encoding utf8
 $result

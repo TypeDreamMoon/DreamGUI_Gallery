@@ -8,7 +8,7 @@ public class DreamGUI_Gallery : ModuleRules
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
 		PrivateDependencyModuleNames.AddRange(new[] {
 			"DreamGUI", "DreamGUIInput", "DreamGUIControls", "DreamGUIRenderer", "DreamGUIExtensions", "DreamGUIXR", "HeadMountedDisplay",
-			"RHI", "RenderCore", "Json", "ApplicationCore", "Slate", "SlateCore"
+			"RHI", "RenderCore", "ProceduralMeshComponent", "Json", "ApplicationCore", "Slate", "SlateCore"
 		});
 	}
 }

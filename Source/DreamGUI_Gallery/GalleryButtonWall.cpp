@@ -392,9 +392,6 @@ bool FGallerySession::BuildField()
 		UUIButton* Button = Tile->AddComponent<UUIButton>();
 		Button->SetAnimDuration(0.f);
 		Button->SetUseFocusRing(false);
-		Button->SetHoveredColor(FColor::White);
-		Button->SetPressedColor(FColor::White);
-		Button->SetFocusedColor(FColor::White);
 		Button->GetOnClickEvent().AddLambda([Weak, Index]() { if (const auto S = Weak.Pin()) S->Click(Index); });
 		Button->GetOnHoveredEvent().AddLambda([Weak, Index]() { if (const auto S = Weak.Pin()) S->Hover(Index, true); });
 		Button->GetOnUnhoveredEvent().AddLambda([Weak, Index]() { if (const auto S = Weak.Pin()) S->Hover(Index, false); });
@@ -409,6 +406,15 @@ bool FGallerySession::BuildField()
 		Tiles.Add({ Tile, Face, Phase, 17.f * FMath::Cos(2.1f * X - 1.7f * Y) + 32.f * Y, Bias });
 	}
 	if (Grid) RegisterDreamWidgetHierarchy(Grid);
+	// Registration chooses the visual as the selectable's default transition target.
+	// This wall already owns hover, focus-independent tint and the ripple. A focus
+	// change after release must not overwrite the previous tile on a paused field.
+	for (const auto& Tile : Tiles)
+	{
+		UUIButton* Button = Tile.Widget->GetComponent<UUIButton>();
+		if (!Button) return false;
+		Button->SetTransitionTarget(nullptr);
+	}
 	if (Space == EGallerySpace::Screen && IsValid(Owner.Overlay)) Owner.Overlay->SetAsLastSibling();
 	return VerifyPopulation() == Count && BindAnimation();
 }

@@ -293,6 +293,8 @@ void FGallerySession::Advance()
 		if (Probe >= int32(UE_ARRAY_COUNT(Targets)))
 		{
 			RetireProbe();
+			// Restore all probe colours before warm-up, including a stationary or paused field.
+			bRepaint = true;
 			UE_LOG(LogGalleryRun, Display, TEXT("GALLERY HITCHECK space=%s hits=%d/5"), GalleryTiming::Name(Space), VerifiedClicks);
 			Step = EGalleryStep::Warmup;
 			StepFrame = 0;

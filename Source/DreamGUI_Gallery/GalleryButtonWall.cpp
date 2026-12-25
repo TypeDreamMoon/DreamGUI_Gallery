@@ -374,7 +374,9 @@ bool FGallerySession::BuildField(int32 End)
 		if (Space == EGallerySpace::Screen) Owner.CanvasRoots.Add(Grid);
 		if (bSpatial)
 		{
-			Grid->SetShown(false);
+			// Materialize each strip on its first frame. A collapsed grid defers all
+			// geometry work until the last row and can starve OpenXR's frame loop.
+			Grid->SetVisibility(EDreamWidgetVisibility::HitTestInvisible);
 			RegisterDreamWidgetHierarchy(Grid);
 			if (!StartSpatial()) return false;
 		}
@@ -441,7 +443,7 @@ bool FGallerySession::BuildField(int32 End)
 	if (Space == EGallerySpace::Screen && IsValid(Owner.Overlay)) Owner.Overlay->SetAsLastSibling();
 	if (!BindAnimation(First)) return false;
 	if (End < Count) return bSpatial;
-	if (bSpatial) Grid->SetShown(true);
+	if (bSpatial) Grid->SetVisibility(EDreamWidgetVisibility::Visible);
 	return VerifyPopulation() == Count;
 }
 

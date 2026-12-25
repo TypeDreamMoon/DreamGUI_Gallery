@@ -113,6 +113,22 @@ void FGallerySession::TickSpatial()
 		}
 		if (Tiles.Num() < GalleryLayout::Count)
 		{
+			// The group is shared across rows. Seed its palette and pose once so
+			// that each new row appears in place before the animation starts.
+			if (!First && Animation)
+			{
+				bRepaint = true;
+				if (!PaintAnimation(0.f, false))
+				{
+					Failure(TEXT("Could not initialize the XR loading pose"));
+					return;
+				}
+			}
+			if (Tiles.Num() % (GalleryLayout::Columns * 20) == 0)
+			{
+				UE_LOG(LogGalleryXR, Display, TEXT("GALLERY XR loading buttons=%d elapsedMs=%.3f"),
+					Tiles.Num(), (FPlatformTime::Seconds() - SpatialBuildStart) * 1000.);
+			}
 			if (SpatialStatus.IsValid() && Tiles.Num() % (GalleryLayout::Columns * 4) == 0)
 				SpatialStatus->SetText(FText::FromString(FString::Printf(TEXT("DreamGUI    /    Building    %d   of   10,000"), Tiles.Num())));
 			return;

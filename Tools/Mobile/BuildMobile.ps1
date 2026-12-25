@@ -55,8 +55,10 @@ $gameArgs = @($target,'Android','Development',"-Project=$project",'-architecture
 $editorArgs += @('-DisableAdaptiveUnity','-ForceUnity',"-Log=$scratch\Editor.log")
 $gameArgs += @('-DisableAdaptiveUnity','-ForceUnity',"-Log=$scratch\Game.log")
 $archive = Join-Path $gallery "Artifacts\Mobile-$Profile-$([guid]::NewGuid().ToString('N'))"
+# UEDeployAndroid reads the OBB from Saved/StagedBuilds/Android_<flavor>.obb.
+# A custom stage can produce a signed APK containing only the launcher and native library.
 $uatArgs = @('BuildCookRun',"-project=$project",'-platform=Android',"-target=$target",'-clientconfig=Development',"-cookflavor=$flavor","-map=$map",
-    '-skipbuildeditor','-skipbuild','-cook','-stage',"-stagingdirectory=$scratch\stage",'-pak','-package','-archive',"-archivedirectory=$archive",'-nop4','-unattended','-utf8output',
+    '-skipbuildeditor','-skipbuild','-cook','-stage','-pak','-package','-archive',"-archivedirectory=$archive",'-nop4','-unattended','-utf8output',
     '-nocompile','-nocompileuat','-nodebuginfo','-additionalcookeroptions=-NoHMD -NoSound -unattended -NoSplash')
 if (!$Build) {
     [pscustomobject]@{ Project=$target; Package=$app; Issues=$issues.ToArray(); Editor=$editorArgs; Game=$gameArgs; PackageArgs=$uatArgs }

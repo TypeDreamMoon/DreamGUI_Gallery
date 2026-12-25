@@ -58,7 +58,7 @@ pwsh -NoProfile -File .\Tools\BuildGallery.ps1 -Engine 'D:\UE_5.8'
 | Instanced | CPU 驱动按钮，提交可合并的矩形实例 | 需要跨画布合并的独立世界面板 |
 | Gpu | CPU 提交共享时钟、调色板和交互覆盖色，顶点着色器计算各按钮的旋转、缩放和颜色 | 共享动画公式的同类矩形 |
 
-硬件路径要求 SM5 或更高特性级别。显式请求实例化或 GPU 动画的自动基准会检查实际绘制数量，回退后不能当作硬件测量通过。普通交互时可回退到 CPU。GPU 模式下的几何顶点数按逻辑矩形计，每个按钮仍有完整输入行为。射线检测按相同时钟求出当前姿态。脚本 JSON 中的 `gpuAnimated` 为实际 GPU 动画绘制的每帧实例数。
+硬件路径支持 SM5 及更高特性级别，也支持 Android 设备上的 Vulkan ES 3.1。桌面 ES 3.1 预览和 Android OpenGL ES 使用普通网格。显式请求实例化或 GPU 动画的自动基准会检查实际绘制数量，回退后不能当作硬件测量通过。普通交互时可回退到 CPU。GPU 模式下的几何顶点数按逻辑矩形计，每个按钮仍有完整输入行为。射线检测按相同时钟求出当前姿态。脚本 JSON 中的 `gpuAnimated` 为实际 GPU 动画绘制的每帧实例数。
 
 ## 重复测试
 
@@ -114,7 +114,7 @@ FPS 等于帧数除以这些帧间隔的总和。P50、P95、P99 使用最近秩
 
 ## VR 模式
 
-在打包的 Win64 示例中用 `-GalleryXRPreview -NoHMD` 检查墙面和桌面凝视，用 `-GalleryXRPreview -GalleryExit -GalleryMotion=Wave -GalleryRenderer=Gpu` 运行一次带截图的自动检查。采样标记为 `preview=1`。在 QuestWall 独立测试包里，墙面在跟踪建立后锚定在前方约 1.7 米，宽 2 米。默认静止。右手 A 切换动画和暂停，B 重新居中，左右扳机或凝视一秒触发点击。帧间隔和双眼跟踪信息按两秒窗口独立记录。用 `-DreamXRSmoke` 进入三个大按钮的输入测试，不创建万按钮矩阵。详见 [移动端说明](Tools/Mobile/README.md)。
+在打包的 Win64 示例中用 `-GalleryXRPreview -NoHMD` 检查墙面和桌面凝视，用 `-GalleryXRPreview -GalleryExit -GalleryMotion=Wave -GalleryRenderer=Gpu` 运行一次带截图的自动检查。采样标记为 `preview=1`。在 QuestWall 独立测试包里，墙面在跟踪建立后锚定在前方约 1.7 米，宽 2 米。默认静止。右手 A 切换动画和暂停，B 重新居中，左右扳机或凝视一秒触发点击。首屏在跟踪稳定后逐行注册，80 行共 10,000 个按钮完成后开放交互。帧间隔、双眼跟踪信息、GPU 绘制和上传量按两秒窗口独立记录。用 `-DreamXRSmoke` 进入三个大按钮的输入测试，不创建万按钮矩阵。详见 [移动端说明](Tools/Mobile/README.md)。
 
 ![桌面 XR 凝视预览，非头显截图](Docs/XR-Preview.png)
 

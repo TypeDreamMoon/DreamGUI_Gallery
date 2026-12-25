@@ -92,12 +92,15 @@ $paths = @{ Engine=$env:DREAMGUI_ENGINE; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT
 & "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Rows Batched -DryRun
 & "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Rows Batched -Frames 30 -Warmup 10 -Seconds 120 -Run
 & "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Rows Immediate -Frames 30 -Warmup 10 -Seconds 120 -Run
+& "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Renderer Gpu -Rows Batched -Frames 30 -Warmup 10 -Seconds 120 -Run
 # 切换到已装有 QuestWall 的目标头显。两次采集之间退出测试应用。
-& "$mobile\RunMobile.ps1" -Profile QuestWall -Motion Still -Seconds 120 -Run
-& "$mobile\RunMobile.ps1" -Profile Quest -Seconds 120 -Run
+& "$mobile\RunMobile.ps1" -Profile QuestWall -Motion Wave -Renderer Gpu -Windows 12 -Seconds 90 -Run
+& "$mobile\RunMobile.ps1" -Profile Quest -Windows 12 -Seconds 90 -Run
 ```
 
-采集只跟踪启动应用的 PID。读到本次随机 `-GalleryCaptureId` 后才保留测试行和错误标记。输出在 `Saved/Mobile/<批次>/session.log` 和 `summary.json`。启动、连接或采集失败时可能仅留下部分日志。缺失本次标记、采集超时或无法确定应用进程时，不应把旧数据当成本轮结果。离线脚本只检查输入内容，需提供一份已按单次运行分离的日志。
+头显的 `-Windows 12` 表示读完 12 个完整窗口就结束采集，包括前两个预热窗口。每个窗口约两秒。上限 `-Seconds` 还包括启动、跟踪和首屏准备时间。指定窗口数量后提前退出或超时都会记录失败。省略 `-Windows` 时按时长运行。手机按程序自己的 PASS / FAIL 结束。可以先运行 `TestMobileRegression.ps1` 离线测试采集和解析规则。
+
+采集只跟踪启动应用的 PID。同名的 UE 辅助进程按完整包名和父进程区分，出现歧义时停止。读到本次随机 `-GalleryCaptureId` 后才保留测试行和错误标记。输出在 `Saved/Mobile/<批次>/session.log` 和 `summary.json`。启动、连接或采集失败时可能仅留下部分日志。缺失本次标记、采集超时或无法确定应用进程时，不应把旧数据当成本轮结果。离线脚本只检查输入内容，需提供一份已按单次运行分离的日志。
 
 ```powershell
 & "$mobile\TestMobileLog.ps1" -Profile Gallery -Log $galleryLog -Space Both -Rows Batched -Frames 30 -Warmup 10
@@ -105,6 +108,7 @@ $paths = @{ Engine=$env:DREAMGUI_ENGINE; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT
 ```
 
 - 手机只跑一轮，默认隐藏 HUD。每个空间必须创建 10,000 个按钮和一张根画布，命中五个探针，完成 Still、Color、Wave、Spin 和移动指针 Wave，逐帧命中并提交至少 40,000 个顶点，末尾必须有对应 PASS。保留每项 FPS、P95 及原始日志读数。GPU 值为 0 时缺少有效 GPU 计时。脚本指针与手指触摸需要分开验证。单独正常启动后，用手指点中心和边缘并检查波纹、切换与显示。手机不默认运行高内存 Split。
-- QuestWall 将头显运行与桌面预览分开，记录双眼、跟踪状态、已提交的按钮面片、点击次数和各运动窗口平均耗时。应确认 10,000 个面片都存在，且至少有一次点击。窗口均值不能还原逐帧 P95。手机和 Quest 的默认 Vulkan ES 3.1 配置采用 CPU 路径。
+- QuestWall 将头显运行与桌面预览分开，记录双眼、跟踪状态、已提交的按钮面片、点击次数和各运动窗口平均耗时。应确认 10,000 个面片都存在，且至少有一次点击。脚本按播放、暂停和渲染方式分别统计，按帧数加权。新版本的 `LaterSamples` 包含每个窗口自己的 P95、最慢帧、动画更新和管理器耗时。窗口均值和窗口 P95 均不能还原整段逐帧 P95。旧包缺失的字段保留为空。
+- 在 Android Vulkan ES 3.1 真机上，交互和 QuestWall 默认使用 GPU 动画，手机自动跑分仍默认 Mesh。用 `-Renderer Mesh`、`-Renderer Instanced` 或 `-Renderer Gpu` 固定路径。`gpu` / `cpu` 表示逻辑绑定数，`animated` 表示每帧实际提交的动画实例，双眼分别提交时可能达到 20,000。`uploads` 以字节/帧计量实例流，不含其他资源上传。显式指定 Gpu 的真机墙需要每个正式窗口均有 10,000 个硬件绑定和实际动画提交。
 - 头显保持佩戴并让双手柄处于跟踪区，左右手柄各点击一次，再用头向盯住目标约一秒，移开后重试。判定依据包括 Meta Mobile OpenXR、Vulkan Multi-View、持续双眼跟踪、三种来源的点击和运行错误。前两个窗口单独列出，后续统计为窗口平均帧间隔的中位数和最大值。OpenXR 报错即使恢复也保留失败状态。需在头显内另验两眼画面、遮挡、每次停留仅触发一次及手柄输入。面板数据无法代表手机万按钮测试、逐帧 P95 或 UI 独立 GPU 耗时。
 - 默认检查失败会抛错。用 `-ReportOnly` 可保留失败对象继续分析，仍须检查 `Passed` 和 `Issues`。

@@ -9,7 +9,7 @@ param(
     [ValidateRange(10,6000)][int]$Frames = 30,
     [ValidateRange(5,1200)][int]$Warmup = 10,
     [ValidateRange(10,3600)][int]$Seconds = 120,
-    [ValidatePattern('^[a-zA-Z_][\w.]*$')][string]$Activity = 'com.epicgames.unreal.SplashActivity',
+    [ValidatePattern('^[a-zA-Z_][\w.]*$')][string]$Activity,
     [string]$Adb = 'adb.exe',
     [switch]$Run,
     [switch]$DryRun
@@ -17,6 +17,9 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($Run -and $DryRun) { throw 'Choose -Run or -DryRun.' }
+if (!$Activity) {
+    $Activity = if ($Profile -eq 'Gallery') { 'com.epicgames.unreal.SplashActivity' } else { 'com.epicgames.unreal.GameActivity' }
+}
 $id = [guid]::NewGuid().ToString('N')
 $marker = "-GalleryCaptureId=$id"
 if ($Profile -in 'Quest','QuestWall') {

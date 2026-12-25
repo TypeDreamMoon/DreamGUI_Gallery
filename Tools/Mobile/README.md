@@ -1,15 +1,32 @@
 # Android 手机与 Quest 独立运行检查
 
-在 Gallery 根目录用 PowerShell 7.2+ 执行。两个配置使用不同工程、地图和指标。记录两边实际的 DreamGUI 提交及未提交改动，旧 APK 只能作为旧版本的证据。
+在 Gallery 根目录用 PowerShell 7.2 或更新版执行。先记录 Gallery 与 DreamGUI 的提交。手机与头显各有一份独立的安装包。
 
 | 配置 | 复用工程 | 测试内容 | 包名 |
 | --- | --- | --- | --- |
 | Gallery | 当前 Gallery | ETC2，10,000 Buttons，ScreenSpace 和 WorldSpace | `com.typedreammoon.dreamgui.gallery` |
-| Quest | 相邻的 DreamGUITestHost，可传 `-TestHost` 目录 | ASTC，Entry 上的 DreamXRSmoke 世界面板 | `com.typedreammoon.dreamguixr.gallerycheck` |
+| QuestWall | 当前 Gallery | ASTC，默认启动万按钮墙，另带三目标输入测试 | `com.typedreammoon.dreamguixr.gallerycheck` |
+| Quest | 相邻的 DreamGUITestHost，可传 `-TestHost` 目录 | 可选的独立输入测试构建，仅包含 Entry 上的 DreamXRSmoke 面板 | 与 QuestWall 同名，二选一 |
 
-Quest 使用独立的应用 ID。保留原来的 `com.typedreammoon.dreamguixr.smoke`，不要卸载或覆盖。BuildMobile 只负责本机构建和 APK 校验，RunMobile 只启动已安装的指定应用。默认都只显示计划，显式传 `-Build` 或 `-Run` 才执行。脚本不会创建 Host、修改工程配置、安装 APK、清空 logcat、停止已有游戏或更改设备设置。
+建议手机使用 Gallery，头显使用 QuestWall。两种头显构建共享测试包名，避免相互覆盖。原来的 `com.typedreammoon.dreamguixr.smoke` 继续保留。脚本不创建 Host、不安装、不清空设备日志、不关闭其他应用。
 
-## 构建前
+## 直接打包 Gallery 和 QuestWall
+
+```powershell
+$paths = @{ Engine='D:\UE_5.8'; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT; JavaHome=$env:JAVA_HOME }
+& .\Tools\Mobile\BuildMobile.ps1 -Profile Gallery @paths -Build
+& .\Tools\Mobile\BuildQuestWall.ps1 @paths -Build
+```
+
+省略 `-Build` 只检查配置。构建前关闭当前工程。若默认 Gradle 缓存不可用，可在该 PowerShell 进程里将 `$env:GRADLE_USER_HOME` 指向可写的 Gradle 8.13 缓存目录。UE 的 Android 打包器从 `Saved/StagedBuilds` 读取 OBB，外部归档写到 `Artifacts/Mobile-*/`。验包脚本拒绝缺少内嵌内容的 APK。
+
+`BuildQuestWall.ps1 -Build` 会暂时启用 OpenXR 和手部跟踪插件，切换应用 ID、移动渲染、启动地图的 XR 模式。它先保存当前工程描述和两份 ini 的原始字节，再在退出时恢复并验证。若构建过程中配置被外部修改，脚本会保留新内容并报告备份位置。备份在 `.tmp/quest-settings-*/`。不要同时启动两个同工程的构建。
+
+普通启动或 `RunMobile -Profile QuestWall` 进入按钮墙。右手 A 启动或暂停波浪，B 重新居中，左右扳机和凝视都能点击。头显独立运行时默认静止。可为一轮指定 `-Motion Wave`。在同一个 APK 中，`RunMobile -Profile Quest` 通过 `-DreamXRSmoke` 切到三目标输入面板。两种模式各需一次独立启动。
+
+以下手工设置只在使用单独的 DreamGUITestHost 构建三目标面板时需要。
+
+## 可选的独立 TestHost 配置
 
 1. 使用具备 Android 支持的已安装 UE 5.8，确认两个工程的插件源码分别对应本轮目标。关闭要构建的工程。准备 Android SDK、NDK 和 JDK。先前 Quest 构建使用 UE 5.8.4、Android SDK 36、NDK r28c、JDK 17。
 2. Gallery 保留默认地图 `/Game/Gallery/Maps/L_01_10000Buttons` 和 GalleryGameMode。Quest 保留 `/Engine/Maps/Entry`，在原 Host 临时启用 OpenXR、OpenXRHandTracking，在 DefaultGame.ini 的 `[/Script/EngineSettings.GeneralProjectSettings]` 设置 `bStartInVR=True`。先记录原始配置和本地改动，打包完成后仅撤回本次临时变更，再跑桌面自动化。
@@ -66,7 +83,8 @@ $paths = @{ Engine=$env:DREAMGUI_ENGINE; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT
 & "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Rows Batched -DryRun
 & "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Rows Batched -Frames 30 -Warmup 10 -Seconds 120 -Run
 & "$mobile\RunMobile.ps1" -Profile Gallery -Space Both -Rows Immediate -Frames 30 -Warmup 10 -Seconds 120 -Run
-# 切换到目标头显后再执行
+# 切换到已装有 QuestWall 的目标头显。两次采集之间退出测试应用。
+& "$mobile\RunMobile.ps1" -Profile QuestWall -Motion Still -Seconds 120 -Run
 & "$mobile\RunMobile.ps1" -Profile Quest -Seconds 120 -Run
 ```
 
@@ -78,5 +96,6 @@ $paths = @{ Engine=$env:DREAMGUI_ENGINE; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT
 ```
 
 - 手机只跑一轮，默认隐藏 HUD。每个空间必须创建 10,000 个按钮和一张根画布，命中五个探针，完成 Still、Color、Wave、Spin 和移动指针 Wave，逐帧命中并提交至少 40,000 个顶点，末尾必须有对应 PASS。保留每项 FPS、P95 及原始日志读数。GPU 值为 0 时缺少有效 GPU 计时。脚本指针与手指触摸需要分开验证。单独正常启动后，用手指点中心和边缘并检查波纹、切换与显示。手机不默认运行高内存 Split。
+- QuestWall 将头显运行与桌面预览分开，记录双眼、跟踪状态、已提交的按钮面片、点击次数和各运动窗口平均耗时。应确认 10,000 个面片都存在，且至少有一次点击。窗口均值不能还原逐帧 P95。手机和 Quest 的默认 Vulkan ES 3.1 配置采用 CPU 路径。
 - 头显保持佩戴并让双手柄处于跟踪区，左右手柄各点击一次，再用头向盯住目标约一秒，移开后重试。判定依据包括 Meta Mobile OpenXR、Vulkan Multi-View、持续双眼跟踪、三种来源的点击和运行错误。前两个窗口单独列出，后续统计为窗口平均帧间隔的中位数和最大值。OpenXR 报错即使恢复也保留失败状态。需在头显内另验两眼画面、遮挡、每次停留仅触发一次及手柄输入。面板数据无法代表手机万按钮测试、逐帧 P95 或 UI 独立 GPU 耗时。
 - 默认检查失败会抛错。用 `-ReportOnly` 可保留失败对象继续分析，仍须检查 `Passed` 和 `Issues`。

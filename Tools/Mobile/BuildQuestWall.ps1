@@ -7,6 +7,7 @@ param(
     [string]$Ndk = $env:NDKROOT,
     [string]$JavaHome = $env:JAVA_HOME,
     [ValidateRange(1,64)][int]$Jobs = 6,
+    [switch]$Inspection,
     [switch]$Build
 )
 $ErrorActionPreference = 'Stop'
@@ -40,6 +41,11 @@ bStartInVR=True
 		{ "Name": "OpenXRHandTracking", "Enabled": true },
 '@)
 }
+if ($Inspection) {
+    # Both experiences use the same world and the same Quest test application.
+    $mode = $recipe['Config/DefaultEngine.ini'][1]
+    $mode[1] = $mode[1].Replace('StartInXR=True', "StartInXR=True`nStartInInspectionXR=True")
+}
 $changes = @()
 foreach ($file in $recipe.Keys) {
     $path = (Get-Item -LiteralPath (Join-Path $project $file)).FullName
@@ -47,7 +53,7 @@ foreach ($file in $recipe.Keys) {
     $utf = [Text.UTF8Encoding]::new($false,$true)
     $text = $utf.GetString($bytes)
     $eol = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
-    if ($text -match '(?im)^\s*(?:bStartInVR|r.MobileHDR|vr.MobileMultiView|r.Mobile.UseHWsRGBEncoding|ExtraApplicationSettings|StartInXR)\s*=|"OpenXR(HandTracking)?"') {
+    if ($text -match '(?im)^\s*(?:bStartInVR|r.MobileHDR|vr.MobileMultiView|r.Mobile.UseHWsRGBEncoding|ExtraApplicationSettings|StartInXR|StartInInspectionXR)\s*=|"OpenXR(HandTracking)?"') {
         throw "Existing XR configuration in $file. Use BuildMobile.ps1 -Profile QuestWall with your own settings."
     }
     foreach ($edit in $recipe[$file]) {
@@ -62,7 +68,8 @@ foreach ($file in $recipe.Keys) {
     }
 }
 if (!$Build) {
-    Write-Output "Validated $($changes.Count) temporary settings edits. Run with -Build for QuestWall ASTC."
+    $scene = if ($Inspection) { 'the car inspection' } else { 'the button wall' }
+    Write-Output "Validated $($changes.Count) temporary settings edits for $scene. Run with -Build for QuestWall ASTC."
     return
 }
 $running = Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe' OR Name='UnrealEditor-Cmd.exe' OR Name='DreamGUI_Gallery.exe'" |

@@ -42,6 +42,12 @@ struct FGalleryLiveStats
 	double Record = 0;
 	double UploadKiB = 0;
 	double ChangedRows = 0;
+	double TextureRegions = 0;
+	double TextureCommands = 0;
+	double TextureKiB = 0;
+	double GeometryCopies = 0;
+	double Rebuilds = 0;
+	double Refreshes = 0;
 	double SectionPatches = 0;
 
 	void Calculate(const TArray<FGalleryFrame>& Frames, const DreamUIRenderStats::FSnapshot& Begin,

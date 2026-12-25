@@ -1,6 +1,7 @@
 #include "GallerySession.h"
 
 #include "Core/Components/DreamWidget.h"
+#include "Core/DreamUIManager.h"
 #include "Engine/World.h"
 #include "Event/DreamBaseEventData.h"
 #include "Event/DreamPointerEventData.h"
@@ -105,9 +106,10 @@ void FGallerySession::HandleControls()
 		else bPaused = !bPaused;
 		break;
 	case EGalleryAction::RowWrites:
-		if (RowsBuffer.IsValid() && !bOpenedBatch)
+		if (Manager.IsValid())
 		{
 			bBatchRows = !bBatchRows;
+			Manager->SetRectRowBatchingOverride(bBatchRows);
 			Plot.Reset();
 			LiveFrames.Reset();
 			UE_LOG(LogGalleryRun, Display, TEXT("Row uploads: %s"), bBatchRows ? TEXT("Batched") : TEXT("Immediate"));
@@ -349,7 +351,7 @@ void FGallerySession::Advance()
 		// Frame counters advance on the game thread, batch counters on the render thread.
 		// Fence at both boundaries, outside the timed intervals, to count precisely this window.
 		FlushRenderingCommands();
-		FlushAtStart = FlushCount;
+		FlushAtStart = Manager->GetRectRowBatchPasses();
 		StartStats = DreamUIRenderStats::TakeSnapshot(false);
 		Region = FString::Printf(TEXT("Gallery.%s.%s%s.R%d"), GalleryTiming::Name(Space),
 			GalleryTiming::Name(Motion), C.bSweep ? TEXT(".Input") : TEXT(""), C.Round);
@@ -367,7 +369,7 @@ void FGallerySession::Advance()
 		FlushRenderingCommands();
 		const auto EndStats = DreamUIRenderStats::TakeSnapshot(false);
 		CloseRegion();
-		FGalleryResult Row{ C, CanvasCount(), LastBuildMs, VerifiedClicks, SweepHits, FlushCount - FlushAtStart, MoveTemp(Samples), {} };
+		FGalleryResult Row{ C, CanvasCount(), LastBuildMs, VerifiedClicks, SweepHits, int32(Manager->GetRectRowBatchPasses() - FlushAtStart), MoveTemp(Samples), {} };
 		Row.Stats.Calculate(Row.Frames, StartStats, EndStats);
 		// Snapshot at the boundary, outside the timed region. This is the process
 		// working set including the engine, never a per-widget or VRAM measurement.

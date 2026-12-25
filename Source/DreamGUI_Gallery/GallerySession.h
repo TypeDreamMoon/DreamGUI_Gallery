@@ -7,7 +7,6 @@
 class ACameraActor;
 class UDreamCanvas;
 class UDreamUIManagerWorldSubsystem;
-class UDreamUIDataAsTexture;
 class UDreamRectBlock;
 class UDreamText;
 class UDreamUIInputUser;
@@ -116,17 +115,11 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	bool bHudVisible = true;
 	bool bNoLayers = false;
 	bool bBatchRows = false;
-	bool bOpenedBatch = false;
-	int32 FlushCount = 0;
-	int32 FlushAtStart = 0;
+	TOptional<bool> PreviousBatchOverride;
+	uint64 FlushAtStart = 0;
 	TWeakObjectPtr<UDreamUIManagerWorldSubsystem> Manager;
-	TWeakObjectPtr<UDreamUIDataAsTexture> RowsBuffer;
-	FDelegateHandle BatchBegin;
-	FDelegateHandle BatchEnd;
 	void SetupRowBatching();
 	void StopRowBatching();
-	void BeginRows();
-	void EndRows(UWorld* World, ELevelTick TickType, float DeltaSeconds);
 	bool bFieldBuilt = false;
 	bool bRequestExit = false;
 	int32 ExitCountdown = 0;

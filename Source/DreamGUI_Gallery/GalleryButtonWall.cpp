@@ -178,9 +178,9 @@ bool FGallerySession::Start(APlayerController* PC)
 	if (!Owner.Overlay) return false;
 	Owner.Overlay->SetShown(bHudVisible);
 	SetupRowBatching();
-	if (bBatchRows && !RowsBuffer.IsValid())
+	if (!Manager.IsValid())
 	{
-		UE_LOG(LogButtonField, Error, TEXT("No default rectangle row store for this world. Use -GalleryImmediate to run without batching."));
+		UE_LOG(LogButtonField, Error, TEXT("No UI manager for the gallery world."));
 		return false;
 	}
 	bReady = true;

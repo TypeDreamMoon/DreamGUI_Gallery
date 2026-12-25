@@ -194,12 +194,22 @@ void FGalleryShowcase::TestTick()
 	Tap(806, 1365, 59);
 	if (At == 822) Check(Page == EGalleryPage::Signals && Signals.Focus == 1 && Signals.Pings == 1, TEXT("previous scene and signal state"));
 	Tap(828, 584, 58);
-	if (At == 838)
+	Tap(838, 1132, 61);
+	if (At == 846) Check(bInspect && InspectedNodes > 100 && InfoLeft && InfoRight, TEXT("enable inspector on launcher"));
+	Tap(854, 948, 379);
+	if (At == 863) Check(bInspect && Page == EGalleryPage::Flight && InspectedNodes > 100, TEXT("inspection survives navigation"));
+	if (At == 868) S.Input->MovePointer(Pointer, Pixel(1480, 400));
+	if (At == 879) Check(InfoRight && InfoRight->GetText().ToString().Contains(TEXT("DreamSlider")), TEXT("inspect a native slider"));
+	Capture(906, TEXT("07-Inspector.png"));
+	Tap(912, 936, 57);
+	if (At == 925) Check(!bInspect && !InfoLeft && !InfoRight && !InspectedNodes, TEXT("release inspector"));
+	Tap(930, 585, 57);
+	if (At == 945)
 	{
 		Check(Page == EGalleryPage::Home && !WorldDisplay.IsValid() && !S.Input->GetTextTarget(), TEXT("clean exit to home"));
 		if (S.bRequestExit) return;
 		S.Input->RetirePointer(Pointer);
-		UE_LOG(LogExhibitTour, Display, TEXT("EXHIBIT TOUR PASS assertions=%d shots=10 dir=%s"), Assertions, *Shots);
+		UE_LOG(LogExhibitTour, Display, TEXT("EXHIBIT TOUR PASS assertions=%d shots=11 dir=%s"), Assertions, *Shots);
 		S.bRequestExit = true;
 		S.ExitCountdown = 4;
 	}

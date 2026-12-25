@@ -71,6 +71,9 @@ void FGalleryShowcase::Release()
 	Switch = nullptr;
 	Field = nullptr;
 	Root = nullptr;
+	InfoLeft = InfoRight = nullptr;
+	LastTarget.Reset();
+	InspectedNodes = 0;
 	auto Retire = [](TStrongObjectPtr<UDreamWidget>& Tree)
 	{
 		if (IsValid(Tree.Get()) && Tree->HasRegistered()) Tree->DestroyWidget();
@@ -164,6 +167,7 @@ void FGalleryShowcase::Mount(EGalleryPage Destination)
 	for (auto& Add : AfterRegister) Add();
 	AfterRegister.Reset();
 	for (auto& Update : Animate) Update(0.);
+	if (bInspect) BeginInspection();
 	UE_LOG(LogGalleryExhibits, Display, TEXT("EXHIBIT OPEN page=%d lang=%s help=%d widgets=%d"), int32(Page),
 		bChinese ? TEXT("zh") : TEXT("en"), int32(bHelp), Root->GetChildrenCount());
 }
@@ -181,6 +185,7 @@ void FGalleryShowcase::NavKeys()
 	if (KeyDown(EKeys::PageDown)) { bHelp = false; Go(EGalleryPage(int32(Page) % 6 + 1)); return; }
 	if (Page == EGalleryPage::Buttons) return;
 	if (KeyDown(EKeys::R)) ResetPage();
+	if (KeyDown(EKeys::D)) { bInspect = !bInspect; bRebuild = true; }
 	if (Page == EGalleryPage::Motion && KeyDown(EKeys::SpaceBar)) Motion.bPlaying = !Motion.bPlaying;
 	if (Page == EGalleryPage::Signals && KeyDown(EKeys::SpaceBar)) Signals.bLive = !Signals.bLive;
 	if (Page == EGalleryPage::Home)
@@ -208,6 +213,7 @@ bool FGalleryShowcase::Tick(float Seconds)
 	const double Delta = bTest ? 1./60. : FMath::Clamp(double(Seconds), 0., .075);
 	Age += Delta;
 	for (auto& Update : Animate) Update(Delta);
+	if (bInspect && Root) UpdateInspection(false);
 	if (bTest) TestTick();
 	return Page != EGalleryPage::Buttons;
 }
@@ -235,6 +241,12 @@ void FGalleryShowcase::Header()
 		Button(1280, 32, 173, 57, L(TEXT("<    Previous"), TEXT("<    上一个")), [this]() { Go(EGalleryPage((int32(Page)+4)%6 + 1)); }, Chip, Paper, 21);
 		Button(1465, 32, 173, 57, L(TEXT("Next    >"), TEXT("下一个    >")), [this]() { Go(EGalleryPage(int32(Page)%6 + 1)); }, Chip, Paper, 21);
 	}
+	if (!bMenu)
+		Button(814, 32, 264, 57, bInspect ? L(TEXT("Inspector on    D"), TEXT("检查器已开启    D")) : L(TEXT("Inspect UI    D"), TEXT("查看组件    D")),
+			[this]() { bInspect = !bInspect; bRebuild = true; }, bInspect ? Accent(Page) : Chip, bInspect ? Black : Paper, 21);
+	else
+		Button(1028, 32, 226, 57, bInspect ? L(TEXT("Inspector on"), TEXT("检查器已开启")) : L(TEXT("Inspect UI"), TEXT("查看组件")),
+			[this]() { bInspect = !bInspect; bRebuild = true; }, bInspect ? Mint : Chip, bInspect ? Black : Paper, 21);
 	if (HanFont.IsValid())
 	{
 		auto* Language = Button(1650, 32, 198, 57, L(TEXT("简体中文"), TEXT("English")),
@@ -244,6 +256,15 @@ void FGalleryShowcase::Header()
 	const double Left = bMenu ? 72. : 164.;
 	if (!bMenu) Text(72, 162, 77, 35, FString::Printf(TEXT("%02d"), int32(Page)), Accent(Page), true);
 	Text(Left, 163, 831, 43, bHelp ? L(TEXT("Quick guide"), TEXT("操作说明")) : Title(Page), Paper, true);
+	if (bInspect)
+	{
+		const TCHAR* Classes[] = { TEXT("UDreamWidget   /   UUIEventTrigger"), TEXT("UDreamRectBlock   /   UUIButton"),
+			TEXT("UDreamSlider   /   UDreamToggle   /   UDreamProgressBar"), TEXT("UDreamSlider   /   UUIEventTrigger"),
+			TEXT("UDreamWorldBatch   /   UDreamCanvas"), TEXT("UDreamTextInput   /   UDreamText"),
+			TEXT("UUIEventTrigger   /   UDreamPointerEventData") };
+		Text(847, 166, 994, 22, Classes[int32(Page)], Accent(Page), true, HAlign::Right);
+		return;
+	}
 	Text(857, 166, 984, 24, bHelp ? L(TEXT("Select a row to open the exhibit."), TEXT("选择任意一行即可进入。")) :
 		Subtitle(Page), Muted, false, HAlign::Right);
 }
@@ -253,6 +274,12 @@ void FGalleryShowcase::Footer()
 	using namespace GalleryInk;
 	Box(72, 996, 1776, 1, Edge);
 	Dot(80, 1037, 6, Mint);
+	if (bInspect)
+	{
+		InfoLeft = Text(102, 1036, 860, 21, TEXT(""), Paper, false);
+		InfoRight = Text(963, 1036, 878, 21, TEXT(""), Accent(Page), true, HAlign::Right);
+		return;
+	}
 	Text(102, 1036, 825, 20, Page == EGalleryPage::Home ?
 		L(TEXT("6 exhibits     /     Native DreamGUI controls"), TEXT("6 个展项    /    DreamGUI 原生控件")) :
 		L(TEXT("Settings are kept until you exit the gallery."), TEXT("离开展项后，本次运行中的设置会保留。")), Muted);

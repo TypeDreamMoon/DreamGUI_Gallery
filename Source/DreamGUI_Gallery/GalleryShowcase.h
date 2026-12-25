@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GalleryDrawing.h"
+#include "DreamUIRender/DreamUIRenderStats.h"
 #include "UObject/StrongObjectPtr.h"
 
 struct FGallerySession;
@@ -80,6 +81,16 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 	TArray<TFunction<void(double)>> Animate;
 	bool bRebuild = false;
 	bool bHelp = false;
+	bool bInspect = false;
+	UDreamText* InfoLeft = nullptr;
+	UDreamText* InfoRight = nullptr;
+	int32 InspectedNodes = 0;
+	int32 InspectFrames = 0;
+	double InspectStart = 0.;
+	DreamUIRenderStats::FSnapshot InspectStats;
+	TWeakObjectPtr<UDreamWidget> LastTarget;
+	void BeginInspection();
+	void UpdateInspection(bool bFirst);
 	int32 LastVisited = 1;
 	int32 HoverCard = -1;
 	double Age = 0.;

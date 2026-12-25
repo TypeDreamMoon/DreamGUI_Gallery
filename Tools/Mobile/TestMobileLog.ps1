@@ -2,7 +2,7 @@
 # Consume one app session only. Offline logs alone cannot prove device identity.
 [CmdletBinding(DefaultParameterSetName='File')]
 param(
-    [Parameter(Mandatory)][ValidateSet('Gallery','Quest')][string]$Profile,
+    [Parameter(Mandatory)][ValidateSet('Gallery','Quest','QuestWall')][string]$Profile,
     [Parameter(Mandatory,ParameterSetName='File')][string]$Log,
     [Parameter(Mandatory,ParameterSetName='Memory')][string[]]$Lines,
     [ValidateSet('Screen','World','Both')][string]$Space = 'Both',
@@ -18,8 +18,9 @@ $errorsFound = [Collections.Generic.List[string]]::new()
 $report = [ordered]@{ Profile=$Profile }
 $crashes = @($Lines -match 'Fatal error:|Fatal signal \d+|FATAL EXCEPTION|Assertion failed:|Ensure condition failed:|GALLERY FAIL|XRSmoke failed|Log(?:ButtonField|DreamXRSmoke|DreamGUIRenderer|VulkanRHI): Error:')
 if ($crashes.Count) { $errorsFound.Add("Failure markers detected ($($crashes.Count)).") }
-if ($Profile -eq 'Quest') {
-    $ready = @($Lines -match 'XRSmoke ready worldPanel=1 controllers=2 gaze=1')
+if ($Profile -in 'Quest','QuestWall') {
+    $ready = if ($Profile -eq 'QuestWall') { ,@($Lines -match 'GALLERY XR ready wall=10000 preview=0') }
+        else { ,@($Lines -match 'XRSmoke ready worldPanel=1 controllers=2 gaze=1') }
     if ($ready.Count -ne 1) { $errorsFound.Add('Expected one headset scene startup.') }
     $report.MetaMobile = [bool]($Lines -match 'Meta Mobile OpenXR')
     $report.VulkanMultiview = [bool]($Lines -match 'VULKAN_ES3_1_ANDROID, bIsMobileMultiViewEnabled=1')
@@ -28,14 +29,19 @@ if ($Profile -eq 'Quest') {
         if ($_ -match 'XR_ERROR_\w+') { $Matches[0] } else { 'XR call failed' }
     })
     if ($report.XrErrors.Count) { $errorsFound.Add('OpenXR errors recorded, even if tracking later recovered.') }
-    $clicks = [ordered]@{}
-    foreach ($source in 'LEFT','GAZE','RIGHT') {
-        $clicks[$source] = @($Lines -match "XRSmoke click source=$source tile=(LEFT|GAZE|RIGHT) count=[1-9]\d*").Count
-        if (!$clicks[$source]) { $errorsFound.Add("Missing $source click.") }
+    if ($Profile -eq 'Quest') {
+        $clicks = [ordered]@{}
+        foreach ($source in 'LEFT','GAZE','RIGHT') {
+            $clicks[$source] = @($Lines -match "XRSmoke click source=$source tile=(LEFT|GAZE|RIGHT) count=[1-9]\d*").Count
+            if (!$clicks[$source]) { $errorsFound.Add("Missing $source click.") }
+        }
+        $report.Clicks = $clicks
     }
-    $report.Clicks = $clicks
     $windows = @(foreach ($line in $Lines) {
-        if ($line -match 'XRSmoke stereo=(\d) hmdTracked=(\d) preview=(\d).*?frames=(\d+) avgFrameMs=([\d.]+)') {
+        if ($Profile -eq 'QuestWall' -and $line -match 'GALLERY XR stereo=(\d) tracked=(\d) preview=(\d) faces=(\d+) frames=(\d+) mean=([\d.]+) clicks=(\d+) motion=(\w+)') {
+            [pscustomobject]@{ Tracked=($Matches[1] -eq '1' -and $Matches[2] -eq '1'); Preview=($Matches[3] -ne '0')
+                Faces=[int]$Matches[4]; Frames=[int]$Matches[5]; AverageMs=[double]$Matches[6]; Clicks=[int]$Matches[7]; Motion=$Matches[8] }
+        } elseif ($Profile -eq 'Quest' -and $line -match 'XRSmoke stereo=(\d) hmdTracked=(\d) preview=(\d).*?frames=(\d+) avgFrameMs=([\d.]+)') {
             [pscustomobject]@{ Tracked=($Matches[1] -eq '1' -and $Matches[2] -eq '1'); Preview=($Matches[3] -ne '0')
                 Frames=[int]$Matches[4]; AverageMs=[double]$Matches[5] }
         }
@@ -47,6 +53,17 @@ if ($Profile -eq 'Quest') {
     if ($windows.Where({ $_.Preview -or $_.Frames -lt 1 -or $_.AverageMs -le 0 }).Count) { $errorsFound.Add('Invalid or desktop preview window.') }
     if (!$later.Count -or $later.Where({ !$_.Tracked }).Count) { $errorsFound.Add('Missing sustained stereo/head tracking after startup.') }
     if ($later.Count) {
+        if ($Profile -eq 'QuestWall') {
+            $report.Clicks = $later[-1].Clicks
+            $report.ByMotion = @($later | Group-Object Motion | ForEach-Object {
+                $group = $_.Group
+                $n = ($group | Measure-Object Frames -Sum).Sum
+                $ms = ($group | ForEach-Object { $_.Frames * $_.AverageMs } | Measure-Object -Sum).Sum
+                [pscustomobject]@{ Motion=$_.Name; Windows=$group.Count; Frames=$n; MeanMs=$(if ($n) { $ms / $n }) }
+            })
+            if ($later.Where({ $_.Faces -ne 10000 }).Count) { $errorsFound.Add('Incomplete wall geometry.') }
+            if (!$report.Clicks) { $errorsFound.Add('No recorded wall interaction.') }
+        }
         $report.LaterFrames = ($later | Measure-Object Frames -Sum).Sum
         $sorted = @($later.AverageMs | Sort-Object)
         $report.MedianWindowMs = ($sorted[[math]::Floor(($sorted.Count-1)/2)] + $sorted[[math]::Floor($sorted.Count/2)])/2

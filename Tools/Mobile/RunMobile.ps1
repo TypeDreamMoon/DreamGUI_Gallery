@@ -2,8 +2,9 @@
 # Launch one already-installed Development package. Never installs, force-stops, clears logcat or changes device settings.
 [CmdletBinding()]
 param(
-    [ValidateSet('Gallery','Quest')][string]$Profile = 'Gallery',
+    [ValidateSet('Gallery','Quest','QuestWall')][string]$Profile = 'Gallery',
     [ValidateSet('Screen','World','Both')][string]$Space = 'Both',
+    [ValidateSet('Still','Wave','Spin','Color')][string]$Motion = 'Still',
     [ValidateSet('Batched','Immediate')][string]$Rows = 'Batched',
     [ValidateRange(10,6000)][int]$Frames = 30,
     [ValidateRange(5,1200)][int]$Warmup = 10,
@@ -18,9 +19,9 @@ Set-StrictMode -Version Latest
 if ($Run -and $DryRun) { throw 'Choose -Run or -DryRun.' }
 $id = [guid]::NewGuid().ToString('N')
 $marker = "-GalleryCaptureId=$id"
-if ($Profile -eq 'Quest') {
+if ($Profile -in 'Quest','QuestWall') {
     $app = 'com.typedreammoon.dreamguixr.gallerycheck'
-    $cmdline = "$marker -DreamXRSmoke"
+    $cmdline = if ($Profile -eq 'QuestWall') { "$marker -GalleryXRWall -GalleryMotion=$Motion" } else { "$marker -DreamXRSmoke" }
 } else {
     $app = 'com.typedreammoon.dreamgui.gallery'
     $upload = if ($Rows -eq 'Batched') { '-GalleryBatchRows' } else { '-GalleryImmediate' }
@@ -89,14 +90,14 @@ try {
             $failed = $true
         } elseif ($line -match 'XR_ERROR_\w+|xr\w+.*(?:failed|Error code)') {
             if ($line -match 'XR_ERROR_\w+') { $captured.Add($Matches[0]) } else { $captured.Add('xrCall failed') }
-        } elseif ($line -match 'Meta Mobile OpenXR|VULKAN_ES3_1_ANDROID, bIsMobileMultiViewEnabled=\d|XRSmoke (?:ready|stereo=|click |failed).*|GALLERY (?:BEGIN|HITCHECK|RESULT|PASS|FAIL).*|Field space=.*') {
+        } elseif ($line -match 'Meta Mobile OpenXR|VULKAN_ES3_1_ANDROID, bIsMobileMultiViewEnabled=\d|XRSmoke (?:ready|stereo=|click |failed).*|GALLERY (?:BEGIN|HITCHECK|RESULT|PASS|FAIL|XR ).*|Field space=.*') {
             $captured.Add(($Matches[0] -replace ' dir=.*$', ''))
         }
-        if ($line -match 'XRSmoke stereo=') { $lastWindow = $timer.Elapsed.TotalSeconds }
+        if ($line -match 'XRSmoke stereo=|GALLERY XR stereo=') { $lastWindow = $timer.Elapsed.TotalSeconds }
         if ($failed -or $line -match 'GALLERY (?:PASS|FAIL)|XRSmoke failed') { break }
     }
     if (!$seen) { throw 'No matching per-launch marker. The capture is unverified.' }
-    if ($Profile -eq 'Quest' -and ((Get-AppProcess) -ne $appProcess -or ($timer.Elapsed.TotalSeconds - $lastWindow) -gt 8)) {
+    if ($Profile -ne 'Gallery' -and ((Get-AppProcess) -ne $appProcess -or ($timer.Elapsed.TotalSeconds - $lastWindow) -gt 8)) {
         throw 'Quest app exited, restarted or stopped reporting during capture.'
     }
 } finally {

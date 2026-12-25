@@ -7,6 +7,52 @@
 #include "Event/DreamUIInputUser.h"
 #include "GameFramework/PlayerController.h"
 #include "Interaction/UIEventTrigger.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "Misc/DateTime.h"
+#include "Misc/Guid.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+void FGalleryShowcase::SaveStudioPhoto()
+{
+	if (!Studio || Studio->SaveFrame>=0 || Car.bPhoto || FScreenshotRequest::IsScreenshotRequested()) return;
+	const auto* Client=S.Owner.GetWorld()->GetGameViewport();
+	const auto* Viewport=Client?Client->Viewport:nullptr;
+	const FString Folder=bStudioTest?Shots:FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("GalleryPhotos"));
+	if (!Viewport || Viewport->GetSceneHDREnabled() || !IFileManager::Get().MakeDirectory(*Folder,true))
+	{
+		Studio->bSaved=false;
+		Studio->NoticeUntil=Age+3.;
+		return;
+	}
+	const FString Name=bStudioTest?TEXT("Photo.png"):
+		TEXT("AuraGT-")+Car.PaintColor().ToHex().Left(6)+TEXT("-")+FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"))+
+		TEXT("-")+FGuid::NewGuid().ToString().Left(8)+TEXT(".png");
+	Studio->PhotoFile=Folder/Name;
+	Studio->SaveFrame=0;
+	Car.bPhoto=true;
+	bRebuild=true;
+}
+
+void FGalleryShowcase::UpdateStudioPhoto()
+{
+	if (!Studio || Studio->SaveFrame<0 || FScreenshotRequest::IsScreenshotRequested()) return;
+	if (Studio->SaveFrame<4)
+	{
+		if (++Studio->SaveFrame==4)
+			FScreenshotRequest::RequestScreenshot(Studio->PhotoFile,false,false);
+		return;
+	}
+	Studio->bSaved=IFileManager::Get().FileSize(*Studio->PhotoFile)>0;
+	Studio->SaveFrame=-1;
+	Studio->NoticeUntil=Age+3.;
+	Car.bPhoto=false;
+	bRebuild=true;
+	UE_LOG(LogTemp,Display,TEXT("STUDIO PHOTO saved=%d"),Studio->bSaved);
+}
+
 
 void FGalleryShowcase::StudioInput(double Delta)
 {
@@ -70,7 +116,12 @@ void FGalleryShowcase::Showroom()
 			return;
 		}
 	}
-	Animate.Add([this](double Delta) { StudioInput(Delta); Studio->Step(Delta); });
+	Animate.Add([this](double Delta)
+	{
+		if (Studio->SaveFrame<0) StudioInput(Delta);
+		Studio->Step(Delta);
+		UpdateStudioPhoto();
+	});
 	using FPanel=FGalleryStudioScene::FPanel;
 	auto Plane=[&](FPanel& Panel, const TCHAR* Name, double W,double H)->UDreamWidget*
 	{
@@ -91,7 +142,7 @@ void FGalleryShowcase::Showroom()
 	Text(0,53,890,91,TEXT("A U R A    G T"),Alpha(Paper,207),true,Center,Logo);
 	Text(0,126,890,19,TEXT("E L E C T R I C      /      G R A N   T U R I S M O"),Ice,true,Center,Logo);
 	RegisterDreamWidgetHierarchy(Logo);
-	auto Photo=[this]() { Car.bPhoto=!Car.bPhoto; bRebuild=true; };
+	auto Photo=[this]() { if (Studio && Studio->SaveFrame<0) { Car.bPhoto=!Car.bPhoto; bRebuild=true; } };
 	if (Car.bPhoto)
 	{
 		Hit(Box(0,0,276,164,FColor::Transparent),Photo,false);
@@ -101,8 +152,14 @@ void FGalleryShowcase::Showroom()
 	// Screen layer: application navigation only. All vehicle choices live in 3D.
 	Button(51,43,225,68,L(TEXT("<   Gallery      G"),TEXT("<    返回展厅     G")),[this](){Go(EGalleryPage::Home);},Card,Paper);
 	Text(302,77,464,22,L(TEXT("08    /    Design studio"),TEXT("08    /    跑车定制展厅")),Ice,true);
+	auto* CameraButton=Button(977,43,222,68,TEXT(""),[this]() { SaveStudioPhoto(); },Card,Ice,22);
+	Animate.Add([this,CameraButton](double)
+	{
+		Write(CameraButton,Age<Studio->NoticeUntil ? (Studio->bSaved?L(TEXT("Photo saved"),TEXT("照片已保存")):
+			L(TEXT("Save failed"),TEXT("保存失败"))) : L(TEXT("Save PNG   P"),TEXT("保存照片   P")));
+	});
 	Button(1212,43,160,68,L(TEXT("Inspect  D"),TEXT("检查器  D")),[this]() { bInspect=!bInspect; bRebuild=true; },Card,bInspect?Ice:Paper);
-	Button(1383,43,152,68,L(TEXT("Photo  H"),TEXT("净屏  H")),Photo,Card);
+	Button(1383,43,152,68,L(TEXT("Hide UI  H"),TEXT("净屏  H")),Photo,Card);
 	Button(1546,43,139,68,L(TEXT("Reset"),TEXT("复位")),[this]() { ResetPage(); },Card);
 	auto* Lang=Button(1696,43,171,68,L(TEXT("简体中文"),TEXT("English")),[this]() { bChinese=!bChinese; bRebuild=true; },Card);
 	if (!bChinese && HanFont.IsValid()) Lang->SetFont(HanFont.Get());

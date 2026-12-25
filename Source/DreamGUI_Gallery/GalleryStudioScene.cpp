@@ -164,7 +164,8 @@ void FGalleryStudioScene::Step(double Delta)
 		Panel.Mount->SetWorldTransform(FTransform(View.Quaternion()*Cant.Quaternion(),Center,FVector(Scale)));
 	};
 	Dock(Paint,575.,1650.,528.,FRotator(4.,12.,0.));
-	Dock(Controls,536.,769.,961.,FRotator(-18.,0.,0.));
+	Dock(Controls,467.,769.,951.,FRotator(-18.,0.,0.));
+	if (Wall.Root.IsValid()) Wall.Root->SetShown(A.Elevation<13.8);
 }
 
 void FGalleryStudioScene::Collect(TArray<UDreamWidget*>& Out) const

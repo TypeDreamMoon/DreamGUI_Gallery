@@ -111,6 +111,9 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 	void StudioInput(double Delta);
 	void Showroom();
 	void StudioTestTick();
+	void SaveStudioPhoto();
+	void UpdateStudioPhoto();
+	TSharedPtr<class FSceneViewExtensionBase, ESPMode::ThreadSafe> SceneSmoothing;
 	UDreamSlider* Faders[2] = {};
 	UDreamToggle* Switch = nullptr;
 	UDreamTextInput* Field = nullptr;

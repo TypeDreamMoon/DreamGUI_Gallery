@@ -60,12 +60,12 @@ namespace GalleryStudio
 			Box({0,Y,371},{633,52,4},0xe1edff);
 			Glow=0.;
 		}
-		for (double H : {282.,293.})
+		for (double H : {325.,337.})
 		{
-			Glow=H>290.?1.6:.14;
+			Glow=H>330.?1.28:.14;
 			Skin(120,1,0xc0dcf8,[=](double U,double V)
 			{
-				return GalleryHarbor::Circle(U*UE_TWO_PI,392.+8.*V,H);
+				return GalleryHarbor::Circle(U*UE_TWO_PI,392.+15.*V,H);
 			});
 		}
 		Glow=0.;

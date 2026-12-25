@@ -66,6 +66,10 @@ struct FGalleryStudioScene
 	int32 Drag = INDEX_NONE;
 	FVector2D Last = FVector2D::ZeroVector;
 	bool bBuilt = false;
+	int32 SaveFrame = -1;
+	double NoticeUntil = 0.;
+	bool bSaved = false;
+	FString PhotoFile;
 	bool Build();
 	void Step(double Delta);
 	void ClearUI();

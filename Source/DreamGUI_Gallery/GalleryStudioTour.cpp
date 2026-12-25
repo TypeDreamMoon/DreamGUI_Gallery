@@ -60,7 +60,7 @@ void FGalleryShowcase::StudioTestTick()
 		FAssetCompilingManager::Get().FinishAllCompilation();
 #endif
 	}
-	if (At==46 || At==61 || At==101 || At==132 || At==181 || At==208 || At==226 || At==301 || At==820 || At==862)
+	if (At==46 || At==61 || At==101 || At==132 || At==181 || At==208 || At==226 || At==301 || At==820 || At==862 || At==923 || At==942)
 	{
 		TArray<UDreamWidget*> Visible;
 		if (Root) UDreamWidget::CollectChildrenWidgets(Root,Visible,true);
@@ -165,8 +165,28 @@ void FGalleryShowcase::StudioTestTick()
 		Check(Car.Angle<85. && Car.Elevation>12.,TEXT("touch drag rotates the car and lifts the camera"));
 	}
 	Shot(871,TEXT("Custom.png"));
-	Tap(876,Pixel(173,82));
-	if (At==891)
+	Tap(875,Pixel(1083,77));
+	if (At==898) Check(Studio && Studio->bSaved && !Car.bPhoto && Studio->Paint.Root.IsValid(),
+		TEXT("export a clean car image and restore the console"));
+	Tap(901,Pixel(1289,74));
+	if (At==914) Check(Studio && bInspect && InspectedNodes>50,TEXT("inspect world control trees"));
+	if (Studio && At==916)
+	{
+		FVector2D P;
+		if (S.Player->ProjectWorldLocationToScreen(Studio->Swatches[4]->GetWorldLocation(),P,false))
+			S.Input->MovePointer(Id,FVector(P,0.));
+	}
+	if (At==934) Check(InfoRight && InfoRight->GetText().ToString().Contains(TEXT("WORLD")),TEXT("world inspector hit"));
+	Shot(949,TEXT("Inspect.png"));
+	Tap(951,Pixel(1289,74));
+	Tap(962,Pixel(173,82));
+	if (At==972) Check(Page==EGalleryPage::Home && !Studio && !SceneSmoothing,TEXT("detach the 3D view"));
+	if (At==975) S.Owner.ShowExhibit(EGalleryPage::Studio);
+	if (At==987) Check(Studio && Car.Color==INDEX_NONE && Car.bBronze && Car.Elevation>12.,TEXT("restore the custom configuration"));
+	Tap(990,Pixel(1611,82));
+	if (At==1002) Check(Car.Color==0 && !Car.bBronze && !Car.bDoors && Car.Angle==41.,TEXT("restore showroom defaults"));
+	Tap(1006,Pixel(173,82));
+	if (At==1021)
 	{
 		Check(Page==EGalleryPage::Home && !Studio && S.Camera->GetActorLocation().IsNearlyZero() &&
 			S.Camera->GetCameraComponent()->FieldOfView==90.f,TEXT("restore the Gallery camera"));

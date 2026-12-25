@@ -8,6 +8,29 @@
 #include "Internationalization/Internationalization.h"
 #include "Internationalization/Culture.h"
 #include "Misc/Parse.h"
+#include "SceneView.h"
+#include "SceneViewExtension.h"
+
+namespace
+{
+	// The benchmark intentionally runs with AA disabled. Use FXAA only on the
+	// two model views, leaving the project and the user's console settings intact.
+	class FGallerySceneEdges final : public FWorldSceneViewExtension
+	{
+		TWeakPtr<FGalleryShowcase> Gallery;
+	public:
+		FGallerySceneEdges(const FAutoRegister& Register, UWorld* World, TWeakPtr<FGalleryShowcase> View)
+			: FWorldSceneViewExtension(Register, World), Gallery(View) {}
+		virtual void SetupView(FSceneViewFamily& Family, FSceneView& View) override
+		{
+			const auto Owner=Gallery.Pin();
+			if (!Owner || Owner->SceneSmoothing.Get()!=this || View.bIsSceneCapture || View.bIsPlanarReflection) return;
+			if (Family.EngineShowFlags.AntiAliasing && Family.EngineShowFlags.PostProcessing &&
+				View.AntiAliasingMethod==AAM_None && View.GetFeatureLevel()>=ERHIFeatureLevel::SM5)
+				View.AntiAliasingMethod=AAM_FXAA;
+		}
+	};
+}
 
 DEFINE_LOG_CATEGORY_STATIC(LogGalleryExhibits, Log, All);
 
@@ -59,10 +82,11 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 void FGalleryShowcase::Release(bool bKeepStudio)
 {
 	++Epoch;
+	if (!bKeepStudio) SceneSmoothing.Reset();
 	if (Studio)
 	{
 		if (bKeepStudio) Studio->ClearUI();
-		else { Studio->Release(); Studio.Reset(); }
+		else { Car.bPhoto=false; Studio->Release(); Studio.Reset(); }
 	}
 	if (Harbor)
 	{
@@ -138,7 +162,7 @@ void FGalleryShowcase::Mount(EGalleryPage Destination)
 		if (S.Space == EGallerySpace::Split && GEngine && !GIsEditor) GEngine->ForceGarbageCollection(true);
 	}
 	Release(!bChange && Page == EGalleryPage::Studio);
-	if (bChange) Age = 0.;
+	if (bChange) { Age = 0.; Bay.bPhoto = false; }
 	Next.Reset();
 	bRebuild = false;
 	Page = Destination;
@@ -164,6 +188,7 @@ void FGalleryShowcase::Mount(EGalleryPage Destination)
 	HanFont = LoadObject<UDreamUIFontData_BaseObject>(nullptr, TEXT("/DreamGUI/DefaultFont_DistanceField_CJK.DefaultFont_DistanceField_CJK"));
 	if (!HanFont.IsValid()) bChinese = false;
 	const bool bScene = Page == EGalleryPage::Harbor || Page == EGalleryPage::Studio;
+	if (bScene && !SceneSmoothing) SceneSmoothing = FSceneViewExtensions::NewExtension<FGallerySceneEdges>(S.Owner.GetWorld(), TWeakPtr<FGalleryShowcase>(AsShared()));
 	// Screen-space scenery must leave a real opening for the projected world panel.
 	if (Page == EGalleryPage::Signals)
 	{
@@ -213,7 +238,8 @@ void FGalleryShowcase::NavKeys()
 	if (Page == EGalleryPage::Buttons) return;
 	if (KeyDown(EKeys::R)) ResetPage();
 	if (KeyDown(EKeys::D)) { bInspect = !bInspect; Bay.bPhoto = Car.bPhoto = false; bRebuild = true; }
-	if (Page == EGalleryPage::Studio && KeyDown(EKeys::H)) { Car.bPhoto = !Car.bPhoto; bRebuild = true; }
+	if (Page == EGalleryPage::Studio && KeyDown(EKeys::P)) SaveStudioPhoto();
+	if (Page == EGalleryPage::Studio && KeyDown(EKeys::H) && Studio && Studio->SaveFrame<0) { Car.bPhoto = !Car.bPhoto; bRebuild = true; }
 	if (Page == EGalleryPage::Harbor && KeyDown(EKeys::H)) { Bay.bPhoto = !Bay.bPhoto; bRebuild = true; }
 	if (Page == EGalleryPage::Motion && KeyDown(EKeys::SpaceBar)) Motion.bPlaying = !Motion.bPlaying;
 	if (Page == EGalleryPage::Signals && KeyDown(EKeys::SpaceBar)) Signals.bLive = !Signals.bLive;

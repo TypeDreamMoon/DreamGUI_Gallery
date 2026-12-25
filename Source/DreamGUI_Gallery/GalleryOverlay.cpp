@@ -1,4 +1,5 @@
 #include "GallerySession.h"
+#include "GalleryShowcase.h"
 
 #include "Core/Components/DreamRectBlock.h"
 #include "Core/Components/DreamText.h"
@@ -91,6 +92,21 @@ void FGallerySession::BuildOverlay()
 	Text(NAME_None, TEXT("10,000 Buttons"), 493, 47, 400, 33, Main, Align::Left, true);
 	Box(Layer, 1165, 38, 1, 20, Divider);
 	Text(TEXT("Size"), TEXT("1920 x 1080"), 1188, 48, 251, 21, Muted, Align::Right);
+
+	if (Showcase)
+	{
+		// The back affordance is only part of interactive play. Scripted benchmarks
+		// retain their historical widget count, hit tests and screenshots.
+		auto* Target = Box(Layer, 31, 14, 368, 74, FColor(9,14,24,1));
+		Target->SetRaycastTarget(true);
+		const TWeakPtr<FGalleryShowcase> Portal = Showcase;
+		auto GoHome = [Portal](UDreamPointerEventData*)
+		{
+			if (auto Pinned = Portal.Pin()) Pinned->Go(EGalleryPage::Home);
+		};
+		Target->GetWidget()->AddComponent<UUIEventTrigger>()->GetOnPointerClickEvent().AddLambda(GoHome);
+		Text(NAME_None, TEXT("<  BACK    G"), 291, 74, 112, 14, Soft, Align::Left, true);
+	}
 
 	// Reference marks are outside the measured field. The 10,000 cells own the entire aperture.
 	for (int32 I = 0; I <= 5; ++I)

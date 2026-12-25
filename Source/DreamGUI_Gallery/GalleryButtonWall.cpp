@@ -1,5 +1,6 @@
 #include "GalleryButtonWall.h"
 #include "GallerySession.h"
+#include "GalleryShowcase.h"
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -222,6 +223,7 @@ bool FGallerySession::Start(APlayerController* PC)
 	Resize(Size);
 	if (!bSpatial)
 	{
+		if (!bCommandLine && !bTour) Showcase = MakeShared<FGalleryShowcase>(*this);
 		BuildOverlay();
 		if (!Owner.Overlay) return false;
 		Owner.Overlay->SetShown(bHudVisible);
@@ -235,6 +237,7 @@ bool FGallerySession::Start(APlayerController* PC)
 	bReady = true;
 	// XR must be able to submit frames before the first allocation-heavy UI work.
 	if (bSpatial) return true;
+	if (Showcase) return Showcase->Start(Args);
 	if (bCommandLine) BeginComparison();
 	else SelectSpace(Space);
 	UpdateOverlay(true);
@@ -332,6 +335,7 @@ void FGallerySession::DropField()
 
 void FGallerySession::Shutdown()
 {
+	if (Showcase) { Showcase->Shutdown(); Showcase.Reset(); }
 	CloseRegion();
 	StopRowBatching();
 	DropField();

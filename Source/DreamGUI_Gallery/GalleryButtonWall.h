@@ -67,6 +67,7 @@ protected:
 
 private:
 	friend struct FGallerySession;
+	friend struct FGalleryShowcase;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UDreamWidget>> CanvasRoots;
 

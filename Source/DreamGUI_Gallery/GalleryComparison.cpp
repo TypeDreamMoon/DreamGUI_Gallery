@@ -1,4 +1,5 @@
 #include "GallerySession.h"
+#include "GalleryShowcase.h"
 
 #include "Core/Components/DreamWidget.h"
 #include "Core/DreamUIManager.h"
@@ -470,6 +471,7 @@ void FGallerySession::Tick(float Seconds)
 		if (bFieldBuilt && !bRequestExit) Paint(FMath::Clamp(double(Seconds), 0., .1));
 		return;
 	}
+	if (Showcase && Showcase->Tick(Seconds)) return;
 	HandleControls();
 	const double Now = FPlatformTime::Seconds();
 	if (PreviousTick > 0 && !IsRecording())

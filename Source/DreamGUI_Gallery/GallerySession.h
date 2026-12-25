@@ -6,6 +6,7 @@
 #include "Event/DreamBaseRaycaster.h"
 
 class FDreamRectAnimation;
+struct FGalleryShowcase;
 class ACameraActor;
 class UDreamCanvas;
 class UDreamUIManagerWorldSubsystem;
@@ -52,6 +53,7 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	explicit FGallerySession(AGalleryButtonWall& InOwner) : Owner(InOwner) {}
 
 	AGalleryButtonWall& Owner;
+	TSharedPtr<FGalleryShowcase> Showcase;
 	TWeakObjectPtr<APlayerController> Player;
 	TWeakObjectPtr<ACameraActor> Camera;
 	TWeakObjectPtr<UDreamUIInputUser> Input;

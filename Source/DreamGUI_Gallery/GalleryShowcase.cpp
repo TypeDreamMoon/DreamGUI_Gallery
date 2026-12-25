@@ -1,0 +1,282 @@
+#include "GalleryShowcase.h"
+#include "GallerySession.h"
+
+#include "Controls/DreamTextInput.h"
+#include "Engine/Engine.h"
+#include "Event/DreamUIInputUser.h"
+#include "GameFramework/PlayerController.h"
+#include "Internationalization/Internationalization.h"
+#include "Internationalization/Culture.h"
+#include "Misc/Parse.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogGalleryExhibits, Log, All);
+
+bool FGalleryShowcase::Start(const TCHAR* Args)
+{
+	bTest = FParse::Param(Args, TEXT("GalleryExhibitTest"));
+	bChinese = FInternationalization::Get().GetCurrentLanguage()->GetTwoLetterISOLanguageName() == TEXT("zh");
+	FString Language;
+	if (FParse::Value(Args, TEXT("GalleryLanguage="), Language))
+	{
+		if (!Language.Equals(TEXT("en"), ESearchCase::IgnoreCase) && !Language.Equals(TEXT("zh"), ESearchCase::IgnoreCase))
+		{
+			S.Failure(TEXT("GalleryLanguage must be zh or en"));
+			return false;
+		}
+		bChinese = Language.Equals(TEXT("zh"), ESearchCase::IgnoreCase);
+	}
+	FString Open;
+	const bool bDirect = FParse::Value(Args, TEXT("GalleryExhibit="), Open);
+	EGalleryPage Requested = EGalleryPage::Home;
+	if (bDirect)
+	{
+		const TCHAR* Names[] = { TEXT("home"), TEXT("buttons"), TEXT("flight"), TEXT("motion"),
+			TEXT("signals"), TEXT("type"), TEXT("cargo") };
+		int32 Found = INDEX_NONE;
+		for (int32 I=0; I<UE_ARRAY_COUNT(Names); ++I)
+			if (Open.Equals(Names[I], ESearchCase::IgnoreCase) || Open == FString::FromInt(I)) Found = I;
+		if (Found == INDEX_NONE)
+		{
+			S.Failure(TEXT("GalleryExhibit must be home, buttons, flight, motion, signals, type or cargo"));
+			return false;
+		}
+		Requested = EGalleryPage(Found);
+	}
+	else if (!S.bHudVisible || !S.OnlyMode.IsEmpty() || FParse::Param(Args, TEXT("GalleryTilt"))
+		|| FCString::Strifind(Args, TEXT("GalleryMotion=")) || FCString::Strifind(Args, TEXT("GalleryRenderer=")))
+	{
+		Requested = EGalleryPage::Buttons;
+	}
+	Mount(bTest ? EGalleryPage::Home : Requested);
+	return S.Error.IsEmpty();
+}
+
+void FGalleryShowcase::Release()
+{
+	++Epoch;
+	DeferredAction = nullptr;
+	Animate.Reset();
+	AfterRegister.Reset();
+	Cargo.Drag = Cargo.DragPointer = Cargo.Drop = INDEX_NONE;
+	HoverCard = -1;
+	for (auto& Fader : Faders) Fader = nullptr;
+	for (auto& Beacon : Beacons) Beacon = nullptr;
+	for (auto& Slot : Slots) Slot = nullptr;
+	Ghost = nullptr;
+	Batch = nullptr;
+	Gauge = nullptr;
+	Switch = nullptr;
+	Field = nullptr;
+	Root = nullptr;
+	auto Retire = [](TStrongObjectPtr<UDreamWidget>& Tree)
+	{
+		if (IsValid(Tree.Get()) && Tree->HasRegistered()) Tree->DestroyWidget();
+		Tree.Reset();
+	};
+	Retire(WorldDisplay);
+	Retire(Display);
+}
+
+void FGalleryShowcase::Shutdown()
+{
+	Release();
+	if (S.Input.IsValid() && S.Input->FindPointerEventData(7367)) S.Input->RetirePointer(7367);
+}
+
+void FGalleryShowcase::Go(EGalleryPage Destination)
+{
+	if (!S.Running() && !S.bRequestExit) Next = Destination;
+}
+
+void FGalleryShowcase::ResetPage()
+{
+	switch (Page)
+	{
+	case EGalleryPage::Flight: Flight = {}; break;
+	case EGalleryPage::Motion: Motion = {}; break;
+	case EGalleryPage::Signals: Signals = {}; break;
+	case EGalleryPage::Type: Print = {}; break;
+	case EGalleryPage::Cargo: Cargo = {}; break;
+	default: return;
+	}
+	bRebuild = true;
+}
+
+void FGalleryShowcase::Mount(EGalleryPage Destination)
+{
+	const bool bChange = Page != Destination;
+	if (S.bFieldBuilt && Destination != EGalleryPage::Buttons)
+	{
+		S.ClearScores();
+		S.DropField();
+		if (S.Space == EGallerySpace::Split && GEngine && !GIsEditor) GEngine->ForceGarbageCollection(true);
+	}
+	Release();
+	if (bChange) Age = 0.;
+	Next.Reset();
+	bRebuild = false;
+	Page = Destination;
+	S.bAction = false;
+	S.HoverControl = -1;
+	S.PreviousTick = S.NextHud = 0.;
+	S.LiveFrames.Reset();
+	S.Plot.Reset();
+	if (Page != EGalleryPage::Home) LastVisited = int32(Page);
+	S.Owner.Overlay->SetShown(Page == EGalleryPage::Buttons && S.bHudVisible);
+	if (Page == EGalleryPage::Buttons)
+	{
+		if (!S.bFieldBuilt) S.SelectSpace(S.Space);
+		S.UpdateOverlay(true);
+		return;
+	}
+	Display.Reset(NewObject<UDreamWidget>(S.Screen, NAME_None, RF_Transient));
+	Root = Display.Get();
+	Root->SetDisplayName(TEXT("InteractiveGallery"));
+	Root->SetParentBeforeRegister(S.Screen);
+	Root->SetSizeDelta(FVector2D(GalleryLayout::DesignW, GalleryLayout::DesignH));
+	StrongFont = S.Bold;
+	HanFont = LoadObject<UDreamUIFontData_BaseObject>(nullptr, TEXT("/DreamGUI/DefaultFont_DistanceField_CJK.DefaultFont_DistanceField_CJK"));
+	if (!HanFont.IsValid()) bChinese = false;
+	// Screen-space scenery must leave a real opening for the projected world panel.
+	if (Page == EGalleryPage::Signals)
+	{
+		Box(0, 0, 1920, 209, GalleryInk::Night);
+		Box(0, 978, 1920, 102, GalleryInk::Night);
+		Box(1290, 209, 630, 769, GalleryInk::Night);
+	}
+	else Box(0, 0, 1920, 1080, GalleryInk::Night);
+	Header();
+	switch (Page)
+	{
+	case EGalleryPage::Home: if (bHelp) Help(); else Home(); break;
+	case EGalleryPage::Flight: FlightDeck(); break;
+	case EGalleryPage::Motion: MotionLab(); break;
+	case EGalleryPage::Signals: SignalMap(); break;
+	case EGalleryPage::Type: TypeLab(); break;
+	case EGalleryPage::Cargo: CargoBay(); break;
+	default: break;
+	}
+	Footer();
+	RegisterDreamWidgetHierarchy(Root);
+	for (auto& Add : AfterRegister) Add();
+	AfterRegister.Reset();
+	for (auto& Update : Animate) Update(0.);
+	UE_LOG(LogGalleryExhibits, Display, TEXT("EXHIBIT OPEN page=%d lang=%s help=%d widgets=%d"), int32(Page),
+		bChinese ? TEXT("zh") : TEXT("en"), int32(bHelp), Root->GetChildrenCount());
+}
+
+void FGalleryShowcase::NavKeys()
+{
+	if (!S.Player.IsValid() || S.Running() || (S.Input.IsValid() && S.Input->GetTextTarget())) return;
+	auto KeyDown = [&](const FKey& Button) { return S.Player->WasInputKeyJustPressed(Button); };
+	if (KeyDown(EKeys::G) || KeyDown(EKeys::Escape))
+	{
+		if (Page != EGalleryPage::Home || bHelp) { bHelp = false; Go(EGalleryPage::Home); }
+		return;
+	}
+	if (KeyDown(EKeys::PageUp)) { bHelp = false; Go(EGalleryPage((int32(Page) + 4) % 6 + 1)); return; }
+	if (KeyDown(EKeys::PageDown)) { bHelp = false; Go(EGalleryPage(int32(Page) % 6 + 1)); return; }
+	if (Page == EGalleryPage::Buttons) return;
+	if (KeyDown(EKeys::R)) ResetPage();
+	if (Page == EGalleryPage::Motion && KeyDown(EKeys::SpaceBar)) Motion.bPlaying = !Motion.bPlaying;
+	if (Page == EGalleryPage::Signals && KeyDown(EKeys::SpaceBar)) Signals.bLive = !Signals.bLive;
+	if (Page == EGalleryPage::Home)
+	{
+		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
+		for (int32 I=0; I<6; ++I)
+		{
+			if (KeyDown(Keys[I])) { bHelp = false; Go(EGalleryPage(I+1)); return; }
+		}
+		if (KeyDown(EKeys::Enter)) { bHelp = false; Go(EGalleryPage(LastVisited)); }
+	}
+}
+
+bool FGalleryShowcase::Tick(float Seconds)
+{
+	if (S.bRequestExit) return true;
+	if (DeferredAction)
+	{
+		auto Run = MoveTemp(DeferredAction);
+		DeferredAction = nullptr;
+		Run();
+	}
+	NavKeys();
+	if (Next.IsSet() || bRebuild) Mount(Next.Get(Page));
+	const double Delta = bTest ? 1./60. : FMath::Clamp(double(Seconds), 0., .075);
+	Age += Delta;
+	for (auto& Update : Animate) Update(Delta);
+	return Page != EGalleryPage::Buttons;
+}
+
+void FGalleryShowcase::Header()
+{
+	using namespace GalleryInk;
+	const bool bMenu = Page == EGalleryPage::Home;
+	Mark(77, 61);
+	Box(72, 111, 1776, 1, Edge);
+	if (bMenu)
+	{
+		Button(1267, 32, 194, 57, L(TEXT("Surprise me"), TEXT("随机体验")), [this]()
+		{
+			bHelp = false;
+			Go(EGalleryPage((LastVisited + FMath::RandRange(0, 4)) % 6 + 1));
+		}, Chip, Mint, 21);
+		Button(1473, 32, 165, 57, bHelp ? L(TEXT("Back"), TEXT("返回")) : L(TEXT("Guide"), TEXT("操作说明")),
+			[this]() { bHelp = !bHelp; bRebuild = true; }, Chip, Paper, 21);
+	}
+	else
+	{
+		Button(470, 32, 232, 57, L(TEXT("<    All exhibits    G"), TEXT("<    返回展厅    G")), [this]() { Go(EGalleryPage::Home); }, Chip, Mint, 21);
+		Button(1110, 32, 158, 57, L(TEXT("Reset    R"), TEXT("重置    R")), [this]() { ResetPage(); }, Chip, Muted, 21);
+		Button(1280, 32, 173, 57, L(TEXT("<    Previous"), TEXT("<    上一个")), [this]() { Go(EGalleryPage((int32(Page)+4)%6 + 1)); }, Chip, Paper, 21);
+		Button(1465, 32, 173, 57, L(TEXT("Next    >"), TEXT("下一个    >")), [this]() { Go(EGalleryPage(int32(Page)%6 + 1)); }, Chip, Paper, 21);
+	}
+	if (HanFont.IsValid())
+	{
+		auto* Language = Button(1650, 32, 198, 57, L(TEXT("简体中文"), TEXT("English")),
+			[this]() { bChinese = !bChinese; bRebuild = true; }, Chip, Paper, 21);
+		if (!bChinese) Language->SetFont(HanFont.Get());
+	}
+	const double Left = bMenu ? 72. : 164.;
+	if (!bMenu) Text(72, 162, 77, 35, FString::Printf(TEXT("%02d"), int32(Page)), Accent(Page), true);
+	Text(Left, 163, 831, 43, bHelp ? L(TEXT("Quick guide"), TEXT("操作说明")) : Title(Page), Paper, true);
+	Text(857, 166, 984, 24, bHelp ? L(TEXT("Select a row to open the exhibit."), TEXT("选择任意一行即可进入。")) :
+		Subtitle(Page), Muted, false, HAlign::Right);
+}
+
+void FGalleryShowcase::Footer()
+{
+	using namespace GalleryInk;
+	Box(72, 996, 1776, 1, Edge);
+	Dot(80, 1037, 6, Mint);
+	Text(102, 1036, 825, 20, Page == EGalleryPage::Home ?
+		L(TEXT("6 exhibits     /     Native DreamGUI controls"), TEXT("6 个展项    /    DreamGUI 原生控件")) :
+		L(TEXT("Settings are kept until you exit the gallery."), TEXT("离开展项后，本次运行中的设置会保留。")), Muted);
+	Text(893, 1036, 947, 20, Page == EGalleryPage::Home ?
+		L(TEXT("1 - 6    Open       /       Enter    Resume last exhibit"), TEXT("1 - 6    进入场景       /       Enter    返回上次展项")) :
+		L(TEXT("PgUp / PgDn    Switch       /       G    Gallery       /       R    Reset"), TEXT("PgUp / PgDn    切换场景       /       G    展厅       /       R    重置")), Muted, false, HAlign::Right);
+}
+
+void FGalleryShowcase::Help()
+{
+	using namespace GalleryInk;
+	const TCHAR* Tips[] = {
+		L(TEXT("1 / 2 / 3 change layouts. I changes renderer. B runs a comparison."), TEXT("1 / 2 / 3 切换布局，I 切换渲染方式，B 启动对比。")),
+		L(TEXT("Drag both controls, change the hull and ignite a short boost."), TEXT("拖动功率和高度，切换涂装，试试限时加速。")),
+		L(TEXT("Drag the curve to seek. Space pauses and resumes playback."), TEXT("拖动曲线或时间轴，按空格暂停或继续。")),
+		L(TEXT("Click a world marker. Send a pulse to change one bar in the batch."), TEXT("点击世界信标，发送脉冲，观察批量绘制中单条能量的变化。")),
+		L(TEXT("Type in the field. Set the size, weight, alignment and colour."), TEXT("直接输入标题，调整字号、字重、对齐与配色。")),
+		L(TEXT("Drag to a slot, or tap any two slots. Drop outside to cancel."), TEXT("拖放或依次点按两个格子进行交换，拖出格子即可取消。"))
+	};
+	for (int32 I=0; I<6; ++I)
+	{
+		const double Y = 223 + I*123;
+		const auto Kind = EGalleryPage(I+1);
+		auto* Row = Box(72, Y, 1776, 105, Surface, 17);
+		Hit(Row, [this, Kind]() { bHelp = false; Go(Kind); });
+		Text(112, Y+52, 74, 25, FString::Printf(TEXT("%02d"), I+1), Accent(Kind), true);
+		Text(214, Y+52, 475, 30, Title(Kind), Paper, true);
+		Text(706, Y+52, 999, 24, Tips[I], Muted);
+		Text(1745, Y+52, 58, 32, TEXT(">"), Accent(Kind), true, HAlign::Right);
+	}
+}

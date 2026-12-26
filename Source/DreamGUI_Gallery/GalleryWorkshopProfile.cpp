@@ -4,6 +4,11 @@
 
 #include "Core/DreamUIProfiler.h"
 
+const TCHAR* FGalleryWorkshop::ProfileTitle() const
+{
+	return XR?L(TEXT("Profiler"),TEXT("性能采集")):L(TEXT("Profiler    F"),TEXT("性能采集   F"));
+}
+
 void FGalleryWorkshop::CreateProfilePanel()
 {
 	using namespace GalleryInk;
@@ -27,7 +32,7 @@ void FGalleryWorkshop::CreateProfilePanel()
 		StatGraph[I]=Box(22+I*15.85,110,12,2,FColor(101,208,201),2,Monitor)->GetWidget();
 	ProfileLabel=Text(22,139,505,18,TEXT(""),Muted,false,HAlign::Left,Monitor);
 	Monitor->SetShown(false);
-	Write(ProfileButton,L(TEXT("Profiler    F"),TEXT("性能采集   F")));
+	Write(ProfileButton,ProfileTitle());
 }
 
 void FGalleryWorkshop::ToggleProfile()
@@ -66,7 +71,7 @@ void FGalleryWorkshop::CloseProfile()
 		FDreamUIProfiler::GetWorld()==App.S.Owner.GetWorld()) FDreamUIProfiler::Stop();
 	bOwnProfiler=false;
 	if (IsValid(Monitor)) Monitor->SetShown(false);
-	if (IsValid(ProfileButton)) Write(ProfileButton,L(TEXT("Profiler    F"),TEXT("性能采集   F")));
+	if (IsValid(ProfileButton)) Write(ProfileButton,ProfileTitle());
 }
 
 void FGalleryWorkshop::ExportProfile()

@@ -1,4 +1,5 @@
 #include "GalleryWorkshop.h"
+#include "GalleryWorkshopXR.h"
 #include "GalleryShowcase.h"
 #include "GallerySession.h"
 #include "Extensions/DreamSpatialInteractionComponent.h"
@@ -120,14 +121,26 @@ void FGalleryWorkshop::CreateControls()
 		App.Hit(Face,MoveTemp(Click));
 		return Text(X+5,Y+H*.5,W-10,Font,Title,Fg,true,Align::Center,Layer);
 	};
-	Button(57,32,168,63,L(TEXT("<   Gallery"),TEXT("<    展厅")), [this]() {App.Go(EGalleryPage::Home);},Chip,Snow);
+	if (XR)
+		Button(57,32,168,63,L(TEXT("Recenter  B"),TEXT("居中   B")),[this](){XR->bRecenter=true;},Chip,Snow);
+	else
+		Button(57,32,168,63,L(TEXT("<   Gallery"),TEXT("<    展厅")), [this]() {App.Go(EGalleryPage::Home);},Chip,Snow);
 	Text(256,62,424,21,L(TEXT("09    /    WEAPON WORKSHOP"),TEXT("09    /    武器改装工坊")),Sea,true,Align::Left,Layer);
-	Button(548,32,152,63,L(TEXT("Hide UI  H"),TEXT("净屏  H")),[this](){SetPhotoMode(true);},Chip,Snow);
+	if (XR)
+		Button(548,32,152,63,L(TEXT("Turn left"),TEXT("左旋")),[this](){State.Angle-=18.;},Chip,Snow);
+	else
+		Button(548,32,152,63,L(TEXT("Hide UI  H"),TEXT("净屏  H")),[this](){SetPhotoMode(true);},Chip,Snow);
 	LabelSwitch=Button(712,32,196,63,TEXT(""),[this](){State.bNames=!State.bNames; bRepaint=true;},Chip,Snow);
 	ProfileButton=Button(920,32,213,63,TEXT(""),[this](){ToggleProfile();},Chip,Sea);
-	Button(1146,32,158,63,L(TEXT("Inspect  D"),TEXT("检查器  D")),[this](){ App.bInspect=!App.bInspect; App.bRebuild=true; },Chip,Snow);
-	Button(1317,32,144,63,L(TEXT("Reset  R"),TEXT("复位  R")),[this](){App.ResetPage();},Chip,Snow);
-	Button(1474,32,193,63,L(TEXT("Photo   P"),TEXT("保存照片  P")),[this](){RequestPhoto();},Chip,Snow);
+	if (XR)
+		Button(1146,32,158,63,L(TEXT("Turn right"),TEXT("右旋")),[this](){State.Angle+=18.;},Chip,Snow);
+	else
+		Button(1146,32,158,63,L(TEXT("Inspect  D"),TEXT("检查器  D")),[this](){ App.bInspect=!App.bInspect; App.bRebuild=true; },Chip,Snow);
+	Button(1317,32,144,63,XR?L(TEXT("Reset"),TEXT("复位")):L(TEXT("Reset  R"),TEXT("复位  R")),[this](){App.ResetPage();},Chip,Snow);
+	if (XR)
+		Button(1474,32,193,63,L(TEXT("Next finish"),TEXT("下一种配色")),[this](){SetFinish((State.Current().Finish+1)%6);},Chip,Snow);
+	else
+		Button(1474,32,193,63,L(TEXT("Photo   P"),TEXT("保存照片  P")),[this](){RequestPhoto();},Chip,Snow);
 	auto* Language=Button(1680,32,182,63,L(TEXT("简体中文"),TEXT("English")),[this](){App.bChinese=!App.bChinese; App.bRebuild=true;},Chip,Snow);
 	if (!bChinese && HanFont.IsValid()) Language->SetFont(HanFont.Get());
 	Box(58,120,1804,1,Rule,0,Layer);
@@ -192,7 +205,12 @@ void FGalleryWorkshop::CreateControls()
 	Save=Button(755,879,244,73,L(TEXT("Pin loadout"),TEXT("保存对比方案")),[this](){Pin();},Chip,Snow);
 	Compare=Button(1012,879,290,73,TEXT(""),[this](){ToggleCompare();},Sea,Ink);
 	Box(59,994,1804,1,Rule,0,Layer);
-	if (App.bInspect)
+	if (XR)
+	{
+		Text(60,1033,900,20,L(TEXT("Aim and squeeze to equip   /   Hold a label for choices"),TEXT("瞄准零件按扳机选中   /   按住标签快速换装")),Muted,false,Align::Left,Layer);
+		Text(989,1033,868,20,L(TEXT("Stick   Rotate      A   Explode      B   Recenter"),TEXT("右摇杆   旋转      A   拆展      B   居中")),Muted,false,Align::Right,Layer);
+	}
+	else if (App.bInspect)
 	{
 		App.InfoLeft=Text(62,1034,836,21,TEXT(""),Snow,false,Align::Left,Layer);
 		App.InfoRight=Text(937,1034,915,21,TEXT(""),Sea,true,Align::Right,Layer);
@@ -234,10 +252,12 @@ void FGalleryWorkshop::UpdateInterface()
 	if (!bRepaint) return;
 	bRepaint=false;
 	const auto& Kit=State.Current();
-	Write(LabelSwitch,State.bNames?L(TEXT("Hide labels  T"),TEXT("隐藏标注  T")):L(TEXT("Show labels  T"),TEXT("显示标注  T")));
+	if (XR) Write(LabelSwitch,State.bNames?L(TEXT("Hide labels"),TEXT("隐藏标注")):L(TEXT("Show labels"),TEXT("显示标注")));
+	else Write(LabelSwitch,State.bNames?L(TEXT("Hide labels  T"),TEXT("隐藏标注  T")):L(TEXT("Show labels  T"),TEXT("显示标注  T")));
 	Write(Turn,State.bTurn?L(TEXT("Pause spin"),TEXT("暂停旋转")):L(TEXT("Auto spin"),TEXT("自动旋转")));
-	Write(Explode,State.bExploded?L(TEXT("Assemble"),TEXT("重新组合")):L(TEXT("Explode   E"),TEXT("拆展   E")));
+	Write(Explode,State.bExploded?L(TEXT("Assemble"),TEXT("重新组合")):XR?L(TEXT("Explode  A"),TEXT("拆展  A")):L(TEXT("Explode   E"),TEXT("拆展   E")));
 	Write(Compare,State.bPreview?L(TEXT("Back to current"),TEXT("返回当前方案")):
+		XR?(State.bSaved?L(TEXT("View pinned"),TEXT("查看对比方案")):L(TEXT("Compare"),TEXT("对比方案"))):
 		State.bSaved?L(TEXT("View pinned  B"),TEXT("查看对比方案  B")):L(TEXT("Compare   B"),TEXT("对比方案  B")));
 	Write(Save,State.bPreview?L(TEXT("Apply pinned"),TEXT("采用此方案")):
 		State.bSaved?L(TEXT("Update pin"),TEXT("更新对比方案")):L(TEXT("Pin loadout"),TEXT("保存对比方案")));

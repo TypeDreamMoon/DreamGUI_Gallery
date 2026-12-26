@@ -88,6 +88,7 @@ bool FGalleryShowcase::Start(const TCHAR* Args)
 		Car.bLab=true;
 		Requested=EGalleryPage::Studio;
 	}
+	if (S.bWorkshopXR) Requested=EGalleryPage::Workshop;
 	Mount(IsTour() ? EGalleryPage::Home : Requested);
 	return S.Error.IsEmpty();
 }
@@ -281,7 +282,7 @@ void FGalleryShowcase::NavKeys()
 		Inspection->Dismiss();
 		return;
 	}
-	if (S.bLabXR) return;
+	if (S.bLabXR || S.bWorkshopXR) return;
 	if (KeyDown(EKeys::G) || KeyDown(EKeys::Escape) || KeyDown(EKeys::Gamepad_FaceButton_Right))
 	{
 		if (Page != EGalleryPage::Home || bHelp) { bHelp = false; Go(EGalleryPage::Home); }
@@ -351,7 +352,7 @@ bool FGalleryShowcase::Tick(float Seconds)
 	const bool bRecordingWorkshop=bWorkshopMovie && Frame==642 && ReelFrames<600;
 	if (bRecordingWorkshop && !FScreenshotRequest::IsScreenshotRequested()) WorkshopReel();
 	if ((Next.IsSet() || bRebuild) && (!Workshop || Workshop->SaveStep<0)) Mount(Next.Get(Page));
-	const double Delta = IsTour() ? ((bRecordingStudio || bRecordingWorkshop || (bReel && bTest)) ? 1./30. : 1./60.) : FMath::Clamp(double(Seconds), 0., .075);
+	const double Delta = (IsTour() || (S.bWorkshopXRPreview && S.bExit)) ? ((bRecordingStudio || bRecordingWorkshop || (bReel && bTest)) ? 1./30. : 1./60.) : FMath::Clamp(double(Seconds), 0., .075);
 	Age += Delta;
 	for (auto& Update : Animate) Update(Delta);
 	if (bInspect && Root) UpdateInspection(false);

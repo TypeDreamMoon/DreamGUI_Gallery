@@ -177,8 +177,13 @@ bool FGallerySession::Start(APlayerController* PC)
 	bool bXRInspection = false;
 	if (GConfig) GConfig->GetBool(TEXT("DreamGUI.Gallery"), TEXT("StartInInspectionXR"), bXRInspection, GEngineIni);
 	const bool bWall = bSpatialPreview || FParse::Param(Args, TEXT("GalleryXRWall"));
-	bLabXR = !bWall && !bCommandLine && !bTour && (bXRInspection || FParse::Param(Args,TEXT("GalleryLabXR")));
-	bSpatial = bWall || (bHeadsetPackage && !bLabXR);
+	bool bBootWorkshop=false;
+	if (GConfig) GConfig->GetBool(TEXT("DreamGUI.Gallery"),TEXT("StartInWorkshopXR"),bBootWorkshop,GEngineIni);
+	bWorkshopXRPreview = FParse::Param(Args,TEXT("GalleryWorkshopXRPreview"));
+	bWorkshopXR = !bWall && !bCommandLine && !bTour && (bWorkshopXRPreview ||
+		FParse::Param(Args,TEXT("GalleryWorkshopXR")) || (bBootWorkshop && !FParse::Param(Args,TEXT("GalleryLabXR"))));
+	bLabXR = !bWorkshopXR && !bWall && !bCommandLine && !bTour && (bXRInspection || FParse::Param(Args,TEXT("GalleryLabXR")));
+	bSpatial = bWall || (bHeadsetPackage && !bLabXR && !bWorkshopXR);
 	// Interactive devices use the renderer's actual shader and runtime eligibility.
 	// Historical command-line runs keep the ordinary mesh unless a path was specified.
 	const FSceneInterface* Scene = Owner.GetWorld()->Scene;
@@ -213,13 +218,13 @@ bool FGallerySession::Start(APlayerController* PC)
 	if (!Camera.IsValid()) return false;
 	UCameraComponent* Lens = Camera->GetCameraComponent();
 	Lens->bConstrainAspectRatio = false;
-	Lens->bLockToHmd = bLabXR || (bSpatial && !bSpatialPreview);
+	Lens->bLockToHmd = bLabXR || (bSpatial && !bSpatialPreview) || (bWorkshopXR && !bWorkshopXRPreview);
 	Lens->bUsePawnControlRotation = false;
 	Lens->bOverrideAspectRatioAxisConstraint = true;
 	Lens->AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
 	Lens->SetFieldOfView(90.f);
 	PC->SetViewTarget(Camera.Get());
-	PC->SetShowMouseCursor(!bCommandLine && !bTour && !bSpatial && !bLabXR);
+	PC->SetShowMouseCursor(!bCommandLine && !bTour && !bSpatial && !bLabXR && !bWorkshopXR);
 	FInputModeGameAndUI Mode;
 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock).SetHideCursorDuringCapture(false);
 	PC->SetInputMode(Mode);

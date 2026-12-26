@@ -1,4 +1,5 @@
 #include "GalleryWorkshop.h"
+#include "GalleryWorkshopXR.h"
 #include "GalleryShowcase.h"
 #include "GallerySession.h"
 
@@ -211,7 +212,8 @@ void FGalleryWorkshop::HandleInput()
 void FGalleryWorkshop::Update(double Delta)
 {
 	if (!Rig.IsValid()) return;
-	if (SaveStep<0) HandleInput();
+	if (XR) XR->Update(Delta);
+	else if (SaveStep<0) HandleInput();
 	UpdateGeometry(Delta);
 	UpdateCallouts(Delta);
 	UpdateInterface();

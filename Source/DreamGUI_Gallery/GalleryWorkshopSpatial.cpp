@@ -1,4 +1,5 @@
 #include "GalleryWorkshop.h"
+#include "GalleryWorkshopXR.h"
 #include "GalleryShowcase.h"
 #include "GallerySession.h"
 
@@ -24,6 +25,14 @@ FName FGalleryWorkshop::Key(int32 Index)
 bool FGalleryWorkshop::Build()
 {
 	if (!Geometry()) return false;
+	if (App.S.bWorkshopXR)
+	{
+		XR=MakeShared<FGalleryWorkshopXR>(*this);
+		if (!XR->Build()) return false;
+		// ConstructWidget returned an already registered world root. Register only its new subtree.
+		Root=Node(0,0,1920,1080,XR->Console.Get());
+		UpdateGeometry(0.);
+	}
 	Solver.Reset(NewObject<UDreamSpatialCalloutSolver>(Rig.Get(),NAME_None,RF_Transient));
 	auto* Layer=Node(0,0,1920,1080);
 	CalloutRoot=Layer;
@@ -44,7 +53,7 @@ bool FGalleryWorkshop::Build()
 		Zone.Label=FText::FromString(FString::Printf(TEXT("0%d   %s"),I,SlotTitle(I)));
 		Zone.Size=FVector2D(172.,50.);
 		Zone.Color=FLinearColor::FromSRGBColor(WorkshopMarks::Plate);
-		Zone.Anchor.LocalPosition=PartPoint(EPart(I));
+		Zone.Anchor.LocalPosition=Rig->GetActorTransform().InverseTransformPosition(PartPoint(EPart(I)));
 		Zone.Anchor.Scale3D=FVector(.15);
 		for (int32 J=0; J<3; ++J)
 		{
@@ -79,6 +88,7 @@ bool FGalleryWorkshop::Build()
 		if (!Ports->GetZoneWidget(Key(I))) return false;
 	CreateControls();
 	CreateProfilePanel();
+	if (XR) RegisterDreamWidgetHierarchy(Root);
 	return true;
 }
 
@@ -131,25 +141,27 @@ void FGalleryWorkshop::UpdateCallouts(double Delta)
 		C.Distance=float(FVector::Dist(Point,Eye));
 		// Keep obscured targets reachable, while communicating the missing line
 		// of sight with dashed leaders. Mesh snapshots also serve tap selection.
-		const int32 First=Pick(FVector(Pixel(P.X,P.Y),0.));
+		double Range=C.Distance+3.;
+		const int32 First=PickRay(Eye,(Point-Eye).GetSafeNormal(),Range);
 		C.bOccluded=First!=INDEX_NONE && First!=I && I!=State.Slot;
 	}
 	const auto Positions=Solver->Solve(Input,Rules,float(Delta));
 	ShownLabels=Positions.Num();
 	FDreamWorldGuide Guide(10);
 	bool bPlaced[GalleryRelic::PartCount]={};
-	constexpr double Depth=199.;
+	const double Depth=XR?FGalleryWorkshopXR::Depth:199.;
 	const double Units=Depth/Focal;
 	for (const auto& P : Positions)
 	{
 		if (P.Id<1 || P.Id>=GalleryRelic::PartCount) continue;
 		bPlaced[P.Id]=true;
 		auto& Zone=Zones->Zones[P.Id-1];
-		const FVector At=Eye+Look.RotateVector({Depth,(P.Center.X-960.)*Units,(540.-P.Center.Y)*Units});
+		const FVector Offset(Depth,(P.Center.X-960.)*Units,(540.-P.Center.Y)*Units);
+		const FVector At=XR?Offset:Eye+Look.RotateVector(Offset);
 		// The flyout occupies 220 design units plus a gap beyond the label.
 		Zone.bContextOnLeft=P.Center.X+Zone.Size.X*.5+232.>Rules.SafeRect.Max.X;
 		Zone.Anchor.LocalPosition=At;
-		Zone.Anchor.LocalRotation=Look;
+		Zone.Anchor.LocalRotation=XR?FRotator::ZeroRotator:Look;
 		Zone.Anchor.Scale3D=FVector(Units);
 		const bool bCurrent=State.Slot==P.Id;
 		if (auto* W=Action(EPart(P.Id)))

@@ -120,6 +120,8 @@ struct FGallerySession : public TSharedFromThis<FGallerySession>
 	int32 SweepHits = 0;
 	bool bSpatial = false;
 	bool bLabXR = false;
+	bool bWorkshopXR = false;
+	bool bWorkshopXRPreview = false;
 	bool bSpatialPreview = false;
 	bool bSpatialAnchored = false;
 	bool bSpatialShot = false;

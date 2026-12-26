@@ -12,6 +12,7 @@ class UDreamWorldBatch;
 class UMaterialInstanceDynamic;
 class UDreamPointerEventData;
 struct FGalleryShowcase;
+struct FGalleryWorkshopXR;
 
 struct FGalleryKit
 {
@@ -53,6 +54,7 @@ struct FGalleryWorkshop : FGalleryDrawing
 	FGalleryShowcase& App;
 	FGalleryWorkshopState& State;
 	TWeakObjectPtr<AActor> Rig;
+	TSharedPtr<FGalleryWorkshopXR> XR;
 	TWeakObjectPtr<USceneComponent> Pivot;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Stars;
 	TWeakObjectPtr<UDreamSpatialInteractionComponent> Zones;
@@ -156,6 +158,8 @@ struct FGalleryWorkshop : FGalleryDrawing
 	void ToggleExploded();
 	void SetPhotoMode(bool bClean);
 	int32 Pick(const FVector& Pointer) const;
+	int32 PickRay(FVector Origin,FVector Ray,double& Distance) const;
+	const TCHAR* ProfileTitle() const;
 	bool ToDesign(FVector World,FVector2D& Point) const;
 	FVector PartPoint(EPart Index) const;
 	FVector2D Pixel(double X,double Y) const;

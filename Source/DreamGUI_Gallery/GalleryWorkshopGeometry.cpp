@@ -1,4 +1,5 @@
 #include "GalleryWorkshop.h"
+#include "GalleryWorkshopXR.h"
 #include "GalleryShowcase.h"
 #include "GallerySession.h"
 
@@ -109,16 +110,23 @@ void FGalleryWorkshop::UpdateGeometry(double Delta)
 	const double K=FMath::SmoothStep(0.,1.,State.Spread);
 	const double Scale=GalleryLayout::Fit(App.S.Viewport);
 	const double Distance=(479.+167.*K)/(State.Zoom*(State.bPhoto?1.17:1.));
-	// Render into the left of a fitted 1920 x 1080 area. Widgets use the same
-	// projection for all aspect ratios. The camera does not move when a part swaps.
-	const FVector Aim(0.,State.bPhoto?0.:Distance*.144,State.bPhoto?1.:Distance*.008);
-	Eye=Aim-FVector(Distance,0,0);
-	Look=FRotator::ZeroRotator;
-	App.S.Camera->SetActorLocationAndRotation(Eye,Look);
-	const double Fov=2.*FMath::RadiansToDegrees(FMath::Atan(App.S.Viewport.X*.5/(Scale*Focal)));
-	App.S.Camera->GetCameraComponent()->SetFieldOfView(float(Fov));
-	Pivot->SetRelativeLocationAndRotation({0.,0.,1.7*FMath::Sin(State.Clock*.95)},
-		FRotator(State.Tilt,State.Angle,0.));
+	const double Float=1.7*FMath::Sin(State.Clock*.95);
+	if (XR)
+	{
+		// Keep the viewer stationary. Magnification and separation affect the
+		// object behind the physical console, never the tracking origin.
+		XR->PoseModel(Distance,Float);
+	}
+	else
+	{
+		const FVector Aim(0.,State.bPhoto?0.:Distance*.144,State.bPhoto?1.:Distance*.008);
+		Eye=Aim-FVector(Distance,0,0);
+		Look=FRotator::ZeroRotator;
+		App.S.Camera->SetActorLocationAndRotation(Eye,Look);
+		const double Fov=2.*FMath::RadiansToDegrees(FMath::Atan(App.S.Viewport.X*.5/(Scale*Focal)));
+		App.S.Camera->GetCameraComponent()->SetFieldOfView(float(Fov));
+		Pivot->SetRelativeLocationAndRotation({0.,0.,Float},FRotator(State.Tilt,State.Angle,0.));
+	}
 	const FLinearColor Spark=FLinearColor::FromSRGBColor(Glow(Kit.Finish));
 	const FLinearColor Dye=FLinearColor::FromSRGBColor(Tint(Kit.Finish));
 	const auto Inlay=FLinearColor::FromSRGBColor(Kit.Finish%2?FColor(179,203,233):FColor(249,179,78));
@@ -155,6 +163,7 @@ FVector FGalleryWorkshop::PartPoint(EPart Index) const
 
 bool FGalleryWorkshop::ToDesign(FVector P,FVector2D& Point) const
 {
+	if (XR) return XR->Project(P,Point);
 	const FVector Local=Look.UnrotateVector(P-Eye);
 	if (Local.X<2.) return false;
 	Point=FVector2D(960.+Focal*Local.Y/Local.X,540.-Focal*Local.Z/Local.X);
@@ -176,13 +185,18 @@ int32 FGalleryWorkshop::Pick(const FVector& Cursor) const
 	if (!State.bPhoto && (U>370. || V<-344. || V>331.)) return INDEX_NONE;
 	const FVector Ray=Look.RotateVector({Focal,U,-V}).GetSafeNormal();
 	double Distance=3000.;
+	return PickRay(Eye,Ray,Distance);
+}
+
+int32 FGalleryWorkshop::PickRay(FVector Origin,FVector Ray,double& Distance) const
+{
 	int32 First=INDEX_NONE;
 	for (int32 I=0; I<GalleryRelic::PartCount; ++I)
 	{
 		FDreamSpatialHit Hit;
 		FDreamSpatialAnchor Where;
 		if (Mesh[I].Part.IsValid() && Mesh[I].Picker.IsValid() &&
-			Mesh[I].Picker->Trace(Mesh[I].Part.Get(),Eye,Ray,Distance,Where,Hit))
+			Mesh[I].Picker->Trace(Mesh[I].Part.Get(),Origin,Ray,Distance,Where,Hit))
 		{
 			First=I;
 			Distance=Hit.Distance;
@@ -194,6 +208,7 @@ int32 FGalleryWorkshop::Pick(const FVector& Cursor) const
 void FGalleryWorkshop::Release()
 {
 	CloseProfile();
+	if (XR) {XR->Release(); XR.Reset();}
 	if (Zones.IsValid()) Zones->DestroyComponent();
 	for (auto& Section : Mesh) Section.Picker.Reset();
 	Solver.Reset();

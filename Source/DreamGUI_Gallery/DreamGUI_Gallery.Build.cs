@@ -10,5 +10,9 @@ public class DreamGUI_Gallery : ModuleRules
 			"DreamGUI", "DreamGUIInput", "DreamGUIControls", "DreamGUIRenderer", "DreamGUIExtensions", "DreamGUIXR", "HeadMountedDisplay",
 			"RHI", "RenderCore", "ProceduralMeshComponent", "Json", "ApplicationCore", "Slate", "SlateCore"
 		});
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new[] { "MeshDescription", "AssetRegistry", "PhysicsCore" });
+		}
 	}
 }

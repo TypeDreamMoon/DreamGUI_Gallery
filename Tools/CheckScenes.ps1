@@ -4,7 +4,7 @@
 param(
     [Parameter(ParameterSetName='Package', Mandatory)][string]$Executable,
     [Parameter(ParameterSetName='Editor', Mandatory)][string]$Engine,
-    [ValidateSet('Studio','Harbor','Lab','Workshop')][string]$Scene='Studio',
+    [ValidateSet('Studio','Harbor','Lab','Workshop','Designer')][string]$Scene='Studio',
     [ValidateSet('zh','en')][string]$Language='zh',
     [ValidateRange(640,7680)][int]$Width=1920,
     [ValidateRange(480,4320)][int]$Height=1080,
@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
 $launch = @()
-$Scene = if ($Scene -eq 'Studio') { 'Studio' } elseif ($Scene -eq 'Lab') { 'Lab' } elseif ($Scene -eq 'Workshop') { 'Workshop' } else { 'Harbor' }
+$Scene = if ($Scene -eq 'Studio') { 'Studio' } elseif ($Scene -eq 'Lab') { 'Lab' } elseif ($Scene -eq 'Workshop') { 'Workshop' } elseif ($Scene -eq 'Designer') { 'Designer' } else { 'Harbor' }
 if ($PSCmdlet.ParameterSetName -eq 'Editor') {
     $exe = Get-Item -LiteralPath (Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe')
     $cwd = $root
@@ -32,11 +32,14 @@ if ($PSCmdlet.ParameterSetName -eq 'Editor') {
 $batch = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8)
 $out = Join-Path $root "Saved\SceneChecks\$Scene-$batch"
 $log = Join-Path $out 'run.log'
+if ($Scene -eq 'Designer') {
+    $launch += '/Game/Gallery/Maps/L_09_SpatialDesigner'
+}
 $launch += @("-Gallery$($Scene)Test",'-GalleryExit',"-GalleryLanguage=$Language",
     '-NoHMD','-NoLiveCoding','-NoSound','-NoP4','-NoSplash','-unattended','-RenderOffScreen',
     '-Windowed','-ForceRes',"-ResX=$Width","-ResY=$Height",'-NoVSync',('-abslog="{0}"' -f $log))
 if ($Movie) {
-    if ($Scene -eq 'Harbor') { throw 'Choose Workshop, Studio or Lab to record a reel.' }
+    if ($Scene -in 'Harbor','Designer') { throw 'Choose Workshop, Studio or Lab to record a reel.' }
     if ($Width % 2 -or $Height % 2) { throw 'The video dimensions must be even.' }
     $ffmpeg = (Get-Command -Name ffmpeg -CommandType Application -ErrorAction Stop).Source
     $launch += "-Gallery$($Scene)Movie"
@@ -55,6 +58,45 @@ try {
     if ($game.ExitCode -ne 0) { throw "Scene tour exited with $($game.ExitCode). See $log" }
 } finally { $game.Dispose() }
 $lines = Get-Content -LiteralPath $log -Encoding utf8
+if ($Scene -eq 'Designer') {
+    $verified = @($lines -match 'DESIGNER BENCH PASS ')
+    if (($lines -match 'BENCH FAIL|Unhandled Exception:|Assertion failed:|Ensure condition failed:|Fatal error:|Failed to compile Material|has no glyph') -or
+        $verified.Count -ne 1 -or $verified[0] -notmatch 'DESIGNER BENCH PASS actions=4 dir=(.+)$') {
+        throw "The editable level did not respond to all four world buttons. See $log"
+    }
+    $source = [IO.Path]::GetFullPath($Matches[1].Trim())
+    if ((Split-Path $source -Leaf) -notmatch '^[A-Fa-f0-9]{32}$' -or
+        (Split-Path $source -Parent) -ne [IO.Path]::GetFullPath((Join-Path $saved 'DesignerTour'))) {
+        throw 'Unexpected designer preview folder.'
+    }
+    $names = 'Moonstone','Verdigris','Solar','Iris'
+    $colors = @{}
+    Add-Type -AssemblyName System.Drawing
+    foreach ($name in $names) {
+        $file = Get-Item -LiteralPath (Join-Path $source "Bench-$name.png")
+        if ($file.LastWriteTimeUtc -lt $start -or $file.Length -lt 8192) { throw "Missing $name render." }
+        $image = [Drawing.Bitmap]::new($file.FullName)
+        try {
+            if ($image.Width -ne $Width -or $image.Height -ne $Height) { throw 'Unexpected bench size.' }
+            $colors[$name] = @(for ($i=-37; $i -le 37; $i++) {
+                for ($j=-7; $j -le 5; $j++) {
+                    $image.GetPixel([int]($Width*(.5+$i*.007)),[int]($Height*.5+$Width*$j*.008))
+                }
+            })
+        } finally { $image.Dispose() }
+        Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $out $file.Name)
+    }
+    $changed = 0
+    for ($i=0; $i -lt $colors.Moonstone.Count; $i++) {
+        $a,$b,$c,$d = $colors.Moonstone[$i],$colors.Verdigris[$i],$colors.Solar[$i],$colors.Iris[$i]
+        if ($a.R -gt 135 -and $b.G-$b.R -gt 45 -and $c.R-$c.G -gt 45 -and $d.B-$d.G -gt 37) { $changed++ }
+    }
+    if ($changed -lt 90) { throw "Could not verify four finishes on the same surface ($changed samples)." }
+    [ordered]@{ scene=$Scene; checks=4; width=$Width; height=$Height; changedSamples=$changed; samples=$colors.Moonstone.Count } |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'checks.json') -Encoding utf8
+    Write-Host "Verified the editable example, four finishes and $changed shared surface samples in $out"
+    return
+}
 $begin = @($lines -match "$Scene TOUR BEGIN ")
 $pass = @($lines -match "$Scene TOUR PASS ")
 if (($lines -match 'GALLERY FAIL|Assertion failed:|Ensure condition failed:|Fatal error:|Unhandled Exception:|has no glyph|Failed to compile Material|Missing cached shader map for material .*will use default') -or

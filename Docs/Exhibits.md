@@ -101,7 +101,7 @@
 
 ![拆展状态下的车轮说明和四组引线](Exhibits/LabExploded.png)
 
-[查看开门效果](Exhibits/LabDoors.png) · [Quest 构建和输入](../Tools/Mobile/README.md) · [DreamGUI 表面交互接口](https://github.com/TypeDreamMoon/DreamGUI/blob/9881bc05578b24d8ae1db70ec1fb6006fdad7077/Docs/concepts/world-space.md#inspecting-an-object-in-the-level)
+[查看开门效果](Exhibits/LabDoors.png) · [Quest 构建和输入](../Tools/Mobile/README.md) · [DreamGUI 表面交互接口](https://github.com/TypeDreamMoon/DreamGUI/blob/f81792483dc221e89c84c222a902c49c1d0280a8/Docs/concepts/world-space.md#inspecting-an-object-in-the-level)
 
 ### 怎样把菜单放在点选处
 

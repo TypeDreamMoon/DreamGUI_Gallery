@@ -52,7 +52,7 @@ pwsh -NoProfile -File .\Tools\BuildGallery.ps1 -Engine 'D:\UE_5.8'
 
 ### 依赖和发布
 
-插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 [9881bc055](https://github.com/TypeDreamMoon/DreamGUI/tree/9881bc05578b24d8ae1db70ec1fb6006fdad7077)。首次获取工程可执行 `git clone --recurse-submodules https://github.com/TypeDreamMoon/DreamGUI_Gallery.git`。该版本包含矩形实例化、动画时钟、表面拾取、交互区域、3D Designer 和 Profiler。
+插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 [f81792483](https://github.com/TypeDreamMoon/DreamGUI/tree/f81792483dc221e89c84c222a902c49c1d0280a8)。首次获取工程可执行 `git clone --recurse-submodules https://github.com/TypeDreamMoon/DreamGUI_Gallery.git`。该版本包含矩形实例化、动画时钟、表面拾取、交互区域、3D Designer 和 Profiler。
 
 ## 第一张地图
 

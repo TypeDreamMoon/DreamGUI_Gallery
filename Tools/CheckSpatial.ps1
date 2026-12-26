@@ -60,7 +60,7 @@ if ($Workshop) {
     $pass = @($lines -match 'WORKSHOP XR PASS ')
     if (($lines -match 'GALLERY FAIL|Assertion failed:|Ensure condition failed:|Fatal error:|Unhandled Exception:|has no glyph|Failed to compile Material|Missing cached shader map for material .*will use default') -or
         @($lines -match 'WORKSHOP XR ready hands=2 preview=1').Count -ne 1 -or
-        $pass.Count -ne 1 -or $pass[0] -notmatch 'WORKSHOP XR PASS hands=2 labels=4 mesh=1 dir=(.+)$') {
+        $pass.Count -ne 1 -or $pass[0] -notmatch 'WORKSHOP XR PASS hands=2 labels=4 mesh=1 simultaneous=1 dir=(.+)$') {
         throw "Incomplete dual-controller preview. See $log"
     }
     $source = [IO.Path]::GetFullPath($Matches[1].Trim())
@@ -69,7 +69,7 @@ if ($Workshop) {
         throw 'Unexpected XR workshop capture folder.'
     }
     Add-Type -AssemblyName System.Drawing
-    foreach ($name in 'Workbench','Exploded','Picked','Recording') {
+    foreach ($name in 'Workbench','Exploded','Picked','Recording','Hands') {
         $image = Get-Item -LiteralPath (Join-Path $source "$name.png")
         if ($image.LastWriteTimeUtc -lt $start -or $image.Length -lt 8192) { throw "Missing fresh $name preview." }
         $bitmap = [Drawing.Bitmap]::new($image.FullName)

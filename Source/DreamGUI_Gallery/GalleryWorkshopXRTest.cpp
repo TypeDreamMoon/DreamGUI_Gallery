@@ -116,11 +116,16 @@ void FGalleryWorkshopXR::Preview()
 		Shot(TEXT("Recording.png"));
 	}
 	Press(449,1,Target(1010.,62.));
-	if (Ticks==474)
+	if (Ticks==474) Check(!FDreamUIProfiler::GetWorld(),TEXT("recorder not released"));
+	// Independent releases on the same tick must both reach the control tree.
+	Press(478,0,Target(1534.,197.));
+	Press(478,1,Target(1636.,871.));
+	if (Ticks==484) Shot(TEXT("Hands.png"));
+	if (Ticks==504)
 	{
-		Check(!FDreamUIProfiler::GetWorld(),TEXT("recorder not released"));
+		Check(Kit.Slot==GalleryRelic::Emitter && Kit.Working.Finish==3,TEXT("simultaneous button releases"));
 		if (S.bRequestExit) return;
-		UE_LOG(LogTemp,Display,TEXT("WORKSHOP XR PASS hands=2 labels=4 mesh=1 dir=%s"),*Shots);
+		UE_LOG(LogTemp,Display,TEXT("WORKSHOP XR PASS hands=2 labels=4 mesh=1 simultaneous=1 dir=%s"),*Shots);
 		S.bRequestExit=true;
 		S.ExitCountdown=5;
 	}

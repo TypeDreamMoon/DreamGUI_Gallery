@@ -76,7 +76,8 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 	// Text entry, input callbacks and native control creation must never run on
 	// a tree that the next page has already replaced.
 	uint32 Epoch = 0;
-	TFunction<void()> DeferredAction;
+	// A pair of controllers or touches may release on different controls in the same tick.
+	TArray<TFunction<void()>,TInlineAllocator<2>> DeferredActions;
 	TArray<TFunction<void()>> AfterRegister;
 	TArray<TFunction<void(double)>> Animate;
 	bool bRebuild = false;

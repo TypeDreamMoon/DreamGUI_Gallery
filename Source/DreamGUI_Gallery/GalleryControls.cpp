@@ -20,7 +20,7 @@ UUIEventTrigger* FGalleryShowcase::Hit(UDreamRectBlock* Face, TFunction<void()> 
 		Events->GetOnPointerClickEvent().AddLambda([Weak, Token, Action = MoveTemp(Action)](UDreamPointerEventData*)
 		{
 			if (auto Show = Weak.Pin(); Show && Show->Epoch == Token)
-				Show->DeferredAction = Action;
+				Show->DeferredActions.Add(Action);
 		});
 	}
 	if (bTint)

@@ -109,7 +109,7 @@ void FGalleryShowcase::Release(bool bKeepStudio)
 		Harbor->Release();
 		Harbor.Reset();
 	}
-	DeferredAction = nullptr;
+	DeferredActions.Reset();
 	Animate.Reset();
 	AfterRegister.Reset();
 	Cargo.Drag = Cargo.DragPointer = Cargo.Drop = INDEX_NONE;
@@ -340,11 +340,17 @@ void FGalleryShowcase::NavKeys()
 bool FGalleryShowcase::Tick(float Seconds)
 {
 	if (S.bRequestExit) return true;
-	if (DeferredAction)
+	if (!DeferredActions.IsEmpty())
 	{
-		auto Run = MoveTemp(DeferredAction);
-		DeferredAction = nullptr;
-		Run();
+		auto Pending=MoveTemp(DeferredActions);
+		const uint32 Origin=Epoch;
+		for (auto& Run : Pending)
+		{
+			// A command can retire the entire tree. Never dispatch later
+			// callbacks captured from it after navigation or a rebuild.
+			if (Origin!=Epoch || S.bRequestExit || Next.IsSet() || bRebuild) break;
+			Run();
+		}
 	}
 	NavKeys();
 	const bool bRecordingStudio = bReel && bStudioTest && Frame==1006 && ReelFrames<600;

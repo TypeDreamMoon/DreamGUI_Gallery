@@ -14,9 +14,11 @@ void FGalleryWorkshop::CreateProfilePanel()
 	using namespace GalleryInk;
 	auto* Plate=Box(66,657,548,167,FColor(7,19,33,246),16,Controls);
 	Monitor=Plate->GetWidget();
+	Monitor->SetDisplayName(TEXT("Recorder"));
 	Border(Plate,Edge,1.6f);
 	Text(21,32,248,19,TEXT("DREAMGUI   /   CPU"),Mint,true,HAlign::Left,Monitor);
 	auto* Control=Box(284,13,117,43,Chip,10,Monitor);
+	Control->GetWidget()->SetDisplayName(TEXT("PauseRecording"));
 	App.Hit(Control,[this]()
 	{
 		if (!bOwnProfiler || FDreamUIProfiler::GetSessionId()!=ProfileSession) return;
@@ -25,12 +27,19 @@ void FGalleryWorkshop::CreateProfilePanel()
 		StatWait=0.;
 	});
 	Pause=Text(284,34,117,18,TEXT(""),Paper,true,HAlign::Center,Monitor);
+	Pause->GetWidget()->SetDisplayName(TEXT("PauseRecording.Caption"));
 	auto* Export=Box(411,13,116,43,Chip,10,Monitor);
+	Export->GetWidget()->SetDisplayName(TEXT("ExportFrames"));
 	App.Hit(Export,[this]() { ExportProfile(); });
 	ExportButton=Text(411,34,116,18,L(TEXT("Export"),TEXT("导出")),Paper,true,HAlign::Center,Monitor);
+	ExportButton->GetWidget()->SetDisplayName(TEXT("ExportFrames.Caption"));
 	for (int32 I=0; I<32; ++I)
+	{
 		StatGraph[I]=Box(22+I*15.85,110,12,2,FColor(101,208,201),2,Monitor)->GetWidget();
+		StatGraph[I]->SetDisplayName(FString::Printf(TEXT("History.%02d"),I+1));
+	}
 	ProfileLabel=Text(22,139,505,18,TEXT(""),Muted,false,HAlign::Left,Monitor);
+	ProfileLabel->GetWidget()->SetDisplayName(TEXT("RecorderStats"));
 	Monitor->SetShown(false);
 	Write(ProfileButton,ProfileTitle());
 }

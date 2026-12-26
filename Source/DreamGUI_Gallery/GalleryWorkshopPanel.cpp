@@ -113,66 +113,80 @@ void FGalleryWorkshop::CreateControls()
 	using namespace WorkshopArt;
 	using Align=GalleryInk::HAlign;
 	Controls=Node(0,0,1920,1080);
+	Controls->SetDisplayName(TEXT("Workshop"));
 	auto* Layer=Controls;
-	auto Button=[&](double X,double Y,double W,double H,const FString& Title,TFunction<void()> Click,
+	auto Button=[&](const TCHAR* Id,double X,double Y,double W,double H,const FString& Title,TFunction<void()> Click,
 		FColor Bg,FColor Fg,float Font=21.f)
 	{
 		auto* Face=Box(X,Y,W,H,Bg,12,Layer);
 		App.Hit(Face,MoveTemp(Click));
-		return Text(X+5,Y+H*.5,W-10,Font,Title,Fg,true,Align::Center,Layer);
+		Face->GetWidget()->SetDisplayName(Id);
+		auto* Label=Text(X+5,Y+H*.5,W-10,Font,Title,Fg,true,Align::Center,Layer);
+		Label->GetWidget()->SetDisplayName(FString(Id)+TEXT(".Caption"));
+		return Label;
 	};
 	if (XR)
-		Button(57,32,168,63,L(TEXT("Recenter  B"),TEXT("居中   B")),[this](){XR->bRecenter=true;},Chip,Snow);
+		Button(TEXT("Recenter"),57,32,168,63,L(TEXT("Recenter  B"),TEXT("居中   B")),[this](){XR->bRecenter=true;},Chip,Snow);
 	else
-		Button(57,32,168,63,L(TEXT("<   Gallery"),TEXT("<    展厅")), [this]() {App.Go(EGalleryPage::Home);},Chip,Snow);
+		Button(TEXT("Home"),57,32,168,63,L(TEXT("<   Gallery"),TEXT("<    展厅")), [this]() {App.Go(EGalleryPage::Home);},Chip,Snow);
 	Text(256,62,424,21,L(TEXT("09    /    WEAPON WORKSHOP"),TEXT("09    /    武器改装工坊")),Sea,true,Align::Left,Layer);
 	if (XR)
-		Button(548,32,152,63,L(TEXT("Turn left"),TEXT("左旋")),[this](){State.Angle-=18.;},Chip,Snow);
+		Button(TEXT("RotateLeft"),548,32,152,63,L(TEXT("Turn left"),TEXT("左旋")),[this](){State.Angle-=18.;},Chip,Snow);
 	else
-		Button(548,32,152,63,L(TEXT("Hide UI  H"),TEXT("净屏  H")),[this](){SetPhotoMode(true);},Chip,Snow);
-	LabelSwitch=Button(712,32,196,63,TEXT(""),[this](){State.bNames=!State.bNames; bRepaint=true;},Chip,Snow);
-	ProfileButton=Button(920,32,213,63,TEXT(""),[this](){ToggleProfile();},Chip,Sea);
+		Button(TEXT("CleanView"),548,32,152,63,L(TEXT("Hide UI  H"),TEXT("净屏  H")),[this](){SetPhotoMode(true);},Chip,Snow);
+	LabelSwitch=Button(TEXT("Labels"),712,32,196,63,TEXT(""),[this](){State.bNames=!State.bNames; bRepaint=true;},Chip,Snow);
+	ProfileButton=Button(TEXT("Profiler"),920,32,213,63,TEXT(""),[this](){ToggleProfile();},Chip,Sea);
 	if (XR)
-		Button(1146,32,158,63,L(TEXT("Turn right"),TEXT("右旋")),[this](){State.Angle+=18.;},Chip,Snow);
+		Button(TEXT("RotateRight"),1146,32,158,63,L(TEXT("Turn right"),TEXT("右旋")),[this](){State.Angle+=18.;},Chip,Snow);
 	else
-		Button(1146,32,158,63,L(TEXT("Inspect  D"),TEXT("检查器  D")),[this](){ App.bInspect=!App.bInspect; App.bRebuild=true; },Chip,Snow);
-	Button(1317,32,144,63,XR?L(TEXT("Reset"),TEXT("复位")):L(TEXT("Reset  R"),TEXT("复位  R")),[this](){App.ResetPage();},Chip,Snow);
+		Button(TEXT("Inspect"),1146,32,158,63,L(TEXT("Inspect  D"),TEXT("检查器  D")),[this](){ App.bInspect=!App.bInspect; App.bRebuild=true; },Chip,Snow);
+	Button(TEXT("Reset"),1317,32,144,63,XR?L(TEXT("Reset"),TEXT("复位")):L(TEXT("Reset  R"),TEXT("复位  R")),[this](){App.ResetPage();},Chip,Snow);
 	if (XR)
-		Button(1474,32,193,63,L(TEXT("Next finish"),TEXT("下一种配色")),[this](){SetFinish((State.Current().Finish+1)%6);},Chip,Snow);
+		Button(TEXT("NextFinish"),1474,32,193,63,L(TEXT("Next finish"),TEXT("下一种配色")),[this](){SetFinish((State.Current().Finish+1)%6);},Chip,Snow);
 	else
-		Button(1474,32,193,63,L(TEXT("Photo   P"),TEXT("保存照片  P")),[this](){RequestPhoto();},Chip,Snow);
-	auto* Language=Button(1680,32,182,63,L(TEXT("简体中文"),TEXT("English")),[this](){App.bChinese=!App.bChinese; App.bRebuild=true;},Chip,Snow);
+		Button(TEXT("Photo"),1474,32,193,63,L(TEXT("Photo   P"),TEXT("保存照片  P")),[this](){RequestPhoto();},Chip,Snow);
+	auto* Language=Button(TEXT("Language"),1680,32,182,63,L(TEXT("简体中文"),TEXT("English")),[this](){App.bChinese=!App.bChinese; App.bRebuild=true;},Chip,Snow);
 	if (!bChinese && HanFont.IsValid()) Language->SetFont(HanFont.Get());
 	Box(58,120,1804,1,Rule,0,Layer);
 	Text(65,182,475,49,L(TEXT("VESPER"),TEXT("暮星")),Snow,true,Align::Left,Layer);
 	Text(bChinese?197:351,190,522,19,L(TEXT("ARC SERIES   /   09"),TEXT("V E S P E R     /     星轨系列")),Brass,true,Align::Left,Layer);
 	Caption=Text(715,180,567,22,TEXT(""),Muted,false,Align::Right,Layer);
+	Caption->GetWidget()->SetDisplayName(TEXT("Caption"));
 	// Long caption area has no ray target. Orient and pick through the open centre.
 	auto* Rim=Box(1330,144,532,833,Plate,22,Layer);
 	Border(Rim,Rule,1.6f);
 	Layer=Rim->GetWidget();
+	Layer->SetDisplayName(TEXT("Parts"));
 	for (int32 I=0; I<4; ++I)
 	{
 		const double X=23.+I*123.;
 		SlotTabs[I]=Box(X,22,117,63,Chip,10,Layer);
+		SlotTabs[I]->GetWidget()->SetDisplayName(FString(TEXT("Slot."))+Key(I+1).ToString());
 		App.Hit(SlotTabs[I],[this,I](){ Select(I+1); },false);
 		SlotLabels[I]=Text(X,53,117,22,SlotTitle(I+1),Snow,true,Align::Center,Layer);
+		SlotLabels[I]->GetWidget()->SetDisplayName(FString(TEXT("Label."))+Key(I+1).ToString());
 	}
 	PartName=Text(31,133,358,36,TEXT(""),Snow,true,Align::Left,Layer);
+	PartName->GetWidget()->SetDisplayName(TEXT("PartName"));
 	Active=Text(352,133,149,17,TEXT(""),Sea,true,Align::Right,Layer);
+	Active->GetWidget()->SetDisplayName(TEXT("Active"));
 	for (int32 I=0; I<3; ++I)
 	{
 		const double Y=173.+I*77.;
 		auto* Entry=Box(27,Y,478,66,Chip,12,Layer);
 		App.Hit(Entry,[this,I](){SetModule(I);},false);
 		Options[I]=Entry;
+		Options[I]->GetWidget()->SetDisplayName(FString::Printf(TEXT("Options.%d"),I+1));
 		Border(Entry,Rule,1.6f);
 		OptionNames[I]=Text(97,Y+33,243,24,TEXT(""),Snow,true,Align::Left,Layer);
+		OptionNames[I]->GetWidget()->SetDisplayName(FString::Printf(TEXT("OptionNames.%d"),I+1));
 		OptionStates[I]=Text(335,Y+33,147,18,TEXT(""),Muted,true,Align::Right,Layer);
+		OptionStates[I]->GetWidget()->SetDisplayName(FString::Printf(TEXT("OptionStates.%d"),I+1));
 	}
 	Box(28,419,476,1,Rule,0,Layer);
 	Text(30,455,310,21,L(TEXT("Design ratings"),TEXT("外观评分")),Muted,true,Align::Left,Layer);
 	PartInfo=Text(240,455,261,17,TEXT(""),Brass,true,Align::Right,Layer);
+	PartInfo->GetWidget()->SetDisplayName(TEXT("PartInfo"));
 	const TCHAR* Labels[]={L(TEXT("Glow"),TEXT("辉光")),L(TEXT("Flow"),TEXT("流线")),L(TEXT("Detail"),TEXT("细节"))};
 	for (int32 I=0; I<3; ++I)
 	{
@@ -180,30 +194,37 @@ void FGalleryWorkshop::CreateControls()
 		Text(30,Y,111,20,Labels[I],Snow,false,Align::Left,Layer);
 		Box(136,Y-4,239,8,Rule,4,Layer);
 		Bars[I]=Box(136,Y-4,165,8,I==0?Sea:I==1?GalleryInk::Sky:Brass,4,Layer)->GetWidget();
+		Bars[I]->SetDisplayName(FString::Printf(TEXT("Bars.%d"),I+1));
 		Dots[I]=Box(145,Y-8,3,16,Snow,1,Layer)->GetWidget();
+		Dots[I]->SetDisplayName(FString::Printf(TEXT("Dots.%d"),I+1));
 		Readings[I]=Text(377,Y,124,19,TEXT(""),Snow,true,Align::Right,Layer);
+		Readings[I]->GetWidget()->SetDisplayName(FString::Printf(TEXT("Readings.%d"),I+1));
 	}
 	Box(28,621,476,1,Rule,0,Layer);
 	Text(30,658,204,21,L(TEXT("Finish"),TEXT("外观配色")),Muted,true,Align::Left,Layer);
 	Hue=Text(232,658,269,21,TEXT(""),Snow,true,Align::Right,Layer);
+	Hue->GetWidget()->SetDisplayName(TEXT("Hue"));
 	for(int32 I=0; I<6; ++I)
 	{
 		const double X=59.+I*82.5;
 		auto* Color=Dot(X,726,29,Tint(I),Layer);
+		Color->GetWidget()->SetDisplayName(FString(TEXT("Finish."))+ToneNames[I][0]);
 		Ramp(Color,GalleryInk::Mix(Tint(I),Snow,.29),GalleryInk::Mix(Tint(I),Ink,.29),134);
 		App.Hit(Color,[this,I](){ SetFinish(I); },false);
 		Palette[I]=Ring(X,726,34,3,Rule,Layer);
 	}
 	Name=Text(27,790,478,18,TEXT(""),Muted,true,Align::Center,Layer);
+	Name->GetWidget()->SetDisplayName(TEXT("Name"));
 	Layer=Controls;
 	Box(59,851,1246,1,Rule,0,Layer);
-	Turn=Button(60,879,189,73,TEXT(""),[this](){State.bTurn=!State.bTurn; bRepaint=true;},Chip,Snow);
-	Explode=Button(261,879,175,73,TEXT(""),[this](){ToggleExploded();},Chip,Brass);
-	Button(449,879,75,73,TEXT("-"),[this](){State.TargetZoom-=.135;},Chip,Snow,28);
+	Turn=Button(TEXT("AutoOrbit"),60,879,189,73,TEXT(""),[this](){State.bTurn=!State.bTurn; bRepaint=true;},Chip,Snow);
+	Explode=Button(TEXT("Explode"),261,879,175,73,TEXT(""),[this](){ToggleExploded();},Chip,Brass);
+	Button(TEXT("ZoomOut"),449,879,75,73,TEXT("-"),[this](){State.TargetZoom-=.135;},Chip,Snow,28);
 	ZoomLabel=Text(528,915,102,22,TEXT(""),Snow,true,Align::Center,Layer);
-	Button(634,879,75,73,TEXT("+"),[this](){State.TargetZoom+=.135;},Chip,Snow,27);
-	Save=Button(755,879,244,73,L(TEXT("Pin loadout"),TEXT("保存对比方案")),[this](){Pin();},Chip,Snow);
-	Compare=Button(1012,879,290,73,TEXT(""),[this](){ToggleCompare();},Sea,Ink);
+	ZoomLabel->GetWidget()->SetDisplayName(TEXT("ZoomLabel"));
+	Button(TEXT("ZoomIn"),634,879,75,73,TEXT("+"),[this](){State.TargetZoom+=.135;},Chip,Snow,27);
+	Save=Button(TEXT("Pin"),755,879,244,73,L(TEXT("Pin loadout"),TEXT("保存对比方案")),[this](){Pin();},Chip,Snow);
+	Compare=Button(TEXT("Compare"),1012,879,290,73,TEXT(""),[this](){ToggleCompare();},Sea,Ink);
 	Box(59,994,1804,1,Rule,0,Layer);
 	if (XR)
 	{
@@ -230,6 +251,7 @@ void FGalleryWorkshop::CreateControls()
 		{
 			auto* Graphic=Node(37,178+77.*I,57,57,Rim->GetWidget());
 			Icons[J][I]=Graphic;
+			Graphic->SetDisplayName(FString::Printf(TEXT("Icon.%s.%d"),*Key(J+1).ToString(),I+1));
 			Icon(28.,28.,I,1.,Sea,Graphic);
 		}
 		State.Slot=Before;

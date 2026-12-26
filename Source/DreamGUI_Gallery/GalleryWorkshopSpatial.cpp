@@ -36,6 +36,7 @@ bool FGalleryWorkshop::Build()
 	Solver.Reset(NewObject<UDreamSpatialCalloutSolver>(Rig.Get(),NAME_None,RF_Transient));
 	auto* Layer=Node(0,0,1920,1080);
 	CalloutRoot=Layer;
+	CalloutRoot->SetDisplayName(TEXT("WorkshopGuides"));
 	Strokes=Layer->CreateNewVisual<UDreamWorldBatch>();
 	Strokes->SetRaycastTarget(false);
 	auto* Ports=NewObject<UDreamSpatialInteractionComponent>(Rig.Get(),NAME_None,RF_Transient);
@@ -85,7 +86,11 @@ bool FGalleryWorkshop::Build()
 	Ports->RegisterComponent();
 	Ports->RefreshZones();
 	for (int32 I=1; I<GalleryRelic::PartCount; ++I)
-		if (!Ports->GetZoneWidget(Key(I))) return false;
+	{
+		auto* Label=Ports->GetZoneWidget(Key(I));
+		if (!Label) return false;
+		Label->SetDisplayName(FString(TEXT("Zone."))+Key(I).ToString());
+	}
 	CreateControls();
 	CreateProfilePanel();
 	if (XR) RegisterDreamWidgetHierarchy(Root);

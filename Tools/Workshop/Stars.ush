@@ -1,0 +1,21 @@
+// A distant stellar field. Origin and aim use world centimetres.
+float2 q=PointWS.yz/float2(725.,554.);
+float r=length(q);
+float drift=Clock*.027;
+float3 ink=lerp(float3(.003,.007,.017),float3(.029,.072,.109),exp(-r*r*3.3));
+float plume=sin(q.x*4.35+q.y*3.1+.9*sin(q.x*4.+drift))+sin(q.y*8.14+q.x*1.12);
+ink+=Spark.rgb*(.013*pow(saturate(.48+.24*plume),2.4)+.009)*exp(-r*r);
+float2 stars=q*float2(32.,25.);
+for(int j=0;j<2;++j){
+    float2 P=floor(stars);
+    float n=frac(sin(dot(P,float2(121.47,34.27)))*491.15);
+    float2 dt=frac(stars)-float2(frac(n*3.17),frac(n*9.57))*.7-.15;
+    float s=1.-smoothstep(.007,.052,length(dt));
+    ink+=float3(.29,.56,.84)*step(.742,n)*s*(.57+.28*sin(n*23.+Clock*.84));
+    stars=stars*1.71+3.13;
+}
+float2 grid=abs(frac(q*float2(15.,12.)+.5)-.5);
+float tick=1.-smoothstep(.002,.011,min(grid.x,grid.y));
+ink+=float3(.004,.007,.013)*tick;
+ink*=lerp(.49,1.,smoothstep(-1.1,-.52,q.y));
+return ink;

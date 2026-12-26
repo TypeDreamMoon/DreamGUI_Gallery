@@ -1,0 +1,39 @@
+// Project-specific lacquer, anodised seams and dichroic crystal for the Lumen exhibit.
+float3 V=normalize(EyeWS-PointWS);
+float3 N=normalize(FaceNormal);
+if(dot(N,V)<0.)N=-N;
+float3 ink=pow(max(Ink.rgb,.001),2.18);
+float kind=floor(SurfaceUV.y+.5);
+float AO=clamp(SurfaceUV.x,.06,1.3);
+float3 R=reflect(-V,N);
+float rim=pow(1.-saturate(dot(V,N)),3.1);
+float3 key=normalize(float3(-.49,-.36,.83));
+float3 kicker=normalize(float3(.32,.65,.69));
+float up=saturate(dot(N,key));
+float fill=saturate(dot(N,kicker));
+float low=saturate(dot(N,normalize(float3(-.46,.54,-.68))));
+float3 tint=float3(.105,.154,.243)+float3(.92,.93,1.)*up+float3(.38,.52,.68)*fill+low*float3(.141,.174,.245);
+float3 polished=ink*tint;
+float3 bloom=Spark.rgb;
+float lift=.89+.11*sin(Clock*2.67+PointWS.y*.038);
+if(kind==5.) return (bloom+float3(.68,.83,1.))*3.8*lift;
+if(kind==6.) return ink*float3(3.4,2.1,.72);
+if(kind==8.) {
+    float cut=.41+.58*up+.68*low+1.1*rim;
+    float caustic=pow(saturate(.5+.5*sin(PointWS.y*.124-Clock*.86+N.z*2.68)),6.);
+    return ink*(bloom*(1.36*cut+caustic*.73)*lift+rim*rim*.59+up*up*.18);
+}
+float stripe=1.-smoothstep(.048,.135,abs(R.z-.73));
+float edge=1.-smoothstep(.033,.09,abs(R.y+.43));
+float longbox=pow(saturate(dot(R,normalize(float3(-.43,.71,.56)))),10.);
+float3 reflection=float3(.79,.92,1.)*(stripe*.81+.33*edge+.47*rim) + float3(1.,.76,.41)*longbox;
+reflection+=float3(.22,.37,.62)*smoothstep(.33,.97,R.z)+float3(.04,.083,.17)*smoothstep(-.45,.88,R.y);
+if(kind==1.) polished=Pigment.rgb*ink*(tint*.9+.02)+reflection*(.062+.55*rim)+.035*up*up;
+else if(kind==2.) polished=ink*.11+reflection*(.12+.43*rim)+bloom*(.15+.25*rim);
+else if(kind==3.) polished=(.55*tint+.86*reflection+.045)*ink+reflection*.05;
+else if(kind==4.) polished=.65*ink*tint+reflection*.013;
+else if(kind==7.) polished=ink*Inlay.rgb*(.25+.65*tint+1.6*reflection)+reflection*.068;
+else polished+=.034*reflection;
+polished+=bloom*(.009+.12*rim)*(.55+smoothstep(-48.,44.,PointWS.y)*.6);
+polished+=Highlight*(.08+rim*.61)*float3(.56,.94,1.);
+return max(polished*AO,.0001);

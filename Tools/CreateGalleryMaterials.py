@@ -1,4 +1,4 @@
-"""Build the original Beacon Bay and car studio materials. Run with the Gallery editor's Python commandlet."""
+"""Build the original Beacon Bay, car studio and workshop materials. Run with the Gallery editor's Python commandlet."""
 from pathlib import Path
 
 import unreal
@@ -21,6 +21,12 @@ STUDIO = {
 }
 
 
+WORKSHOP = {
+    "Relic": ("PointWS", "EyeWS", "FaceNormal", "Ink", "SurfaceUV", "Pigment", "Spark", "Inlay", "Clock", "Highlight"),
+    "Stars": ("PointWS", "Spark", "Clock"),
+}
+
+
 def source_node(mat, name, row):
     kind = {
         "PointWS": unreal.MaterialExpressionWorldPosition,
@@ -30,6 +36,8 @@ def source_node(mat, name, row):
         "Ink": unreal.MaterialExpressionVertexColor,
         "Wake": unreal.MaterialExpressionVectorParameter,
         "Pigment": unreal.MaterialExpressionVectorParameter,
+        "Spark": unreal.MaterialExpressionVectorParameter,
+        "Inlay": unreal.MaterialExpressionVectorParameter,
         "SourcePaint": unreal.MaterialExpressionVectorParameter,
         "WaveOrigin": unreal.MaterialExpressionVectorParameter,
         "RestXY": unreal.MaterialExpressionTextureCoordinate,
@@ -39,7 +47,7 @@ def source_node(mat, name, row):
     if name in ("RestXY", "RestZ"):
         node.set_editor_property("coordinate_index", 1 if name == "RestXY" else 2)
     if name in ("Dusk", "Clock", "Wake", "Pigment", "Satin", "Lamps", "Alloy", "Spin",
-                 "SourcePaint", "WaveOrigin", "WaveRadius", "Lab", "Separation"):
+                 "SourcePaint", "WaveOrigin", "WaveRadius", "Lab", "Separation", "Spark", "Inlay", "Highlight"):
         node.set_editor_property("parameter_name", name)
     return node
 
@@ -98,7 +106,7 @@ def author(series, part, names):
     unreal.log(series.upper() + " saved " + path)
 
 
-for family, parts in [("Harbor", HARBOR), ("Studio", STUDIO)]:
+for family, parts in [("Harbor", HARBOR), ("Studio", STUDIO), ("Workshop", WORKSHOP)]:
     for key, inputs in parts.items():
         author(family, key, inputs)
 unreal.log("GALLERY MATERIALS READY")

@@ -4,7 +4,7 @@
 param(
     [Parameter(ParameterSetName='Package', Mandatory)][string]$Executable,
     [Parameter(ParameterSetName='Editor', Mandatory)][string]$Engine,
-    [ValidateSet('Studio','Harbor','Lab')][string]$Scene='Studio',
+    [ValidateSet('Studio','Harbor','Lab','Workshop')][string]$Scene='Studio',
     [ValidateSet('zh','en')][string]$Language='zh',
     [ValidateRange(640,7680)][int]$Width=1920,
     [ValidateRange(480,4320)][int]$Height=1080,
@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
 $launch = @()
-$Scene = if ($Scene -eq 'Studio') { 'Studio' } elseif ($Scene -eq 'Lab') { 'Lab' } else { 'Harbor' }
+$Scene = if ($Scene -eq 'Studio') { 'Studio' } elseif ($Scene -eq 'Lab') { 'Lab' } elseif ($Scene -eq 'Workshop') { 'Workshop' } else { 'Harbor' }
 if ($PSCmdlet.ParameterSetName -eq 'Editor') {
     $exe = Get-Item -LiteralPath (Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe')
     $cwd = $root
@@ -36,7 +36,7 @@ $launch += @("-Gallery$($Scene)Test",'-GalleryExit',"-GalleryLanguage=$Language"
     '-NoHMD','-NoLiveCoding','-NoSound','-NoP4','-NoSplash','-unattended','-RenderOffScreen',
     '-Windowed','-ForceRes',"-ResX=$Width","-ResY=$Height",'-NoVSync',('-abslog="{0}"' -f $log))
 if ($Movie) {
-    if ($Scene -eq 'Harbor') { throw 'Choose Studio or Lab to record a vehicle reel.' }
+    if ($Scene -eq 'Harbor') { throw 'Choose Workshop, Studio or Lab to record a reel.' }
     if ($Width % 2 -or $Height % 2) { throw 'The video dimensions must be even.' }
     $ffmpeg = (Get-Command -Name ffmpeg -CommandType Application -ErrorAction Stop).Source
     $launch += "-Gallery$($Scene)Movie"
@@ -80,6 +80,42 @@ if ($Scene -eq 'Studio') {
         @($lines -match 'LAB PAINT item=2 point=X=-1[45-7]\d').Count -ne 1 -or
         @($lines -match 'LAB PAINT item=3 point=X=2[012]\d').Count -ne 1 -or
         @($lines -match 'LAB PAINT item=4 point=X=-1').Count -ne 1) { throw 'Missing a paint origin or a controller pick.' }
+} elseif ($Scene -eq 'Workshop') {
+    $names = 'Home','Workbench','Restyled','Pinned','Exploded','Context','Profile','Photo'
+    $exports = @($lines -match 'WORKSHOP EXPORT ')
+    if ($steps -lt 45 -or @($lines -match 'WORKSHOP PHOTO saved=1').Count -ne 1 -or
+        @($lines -match 'WORKSHOP GEOMETRY parts=5 triangles=[1-9]\d{4,}').Count -lt 1 -or
+        $exports.Count -ne 1 -or $exports[0] -notmatch 'WORKSHOP EXPORT frames=(\d+) file=(.+)$') {
+        throw 'Incomplete workshop, photo or recorder coverage.'
+    }
+    $count = [int]$Matches[1]
+    $capture = [IO.Path]::GetFullPath($Matches[2].Trim())
+    if ($count -lt 32 -or (Split-Path $capture -Parent) -ne [IO.Path]::GetFullPath((Join-Path $saved 'DreamGUI\Profiler')) -or
+        (Split-Path $capture -Leaf) -notmatch '^\d{8}-\d{6}-[A-Fa-f0-9]{32}\.json$' -or
+        (Get-Item -LiteralPath $capture).LastWriteTimeUtc -lt $start) {
+        throw 'Unexpected profiler export.'
+    }
+    $json = [System.Text.Json.JsonDocument]::Parse([IO.File]::ReadAllText($capture,[Text.Encoding]::UTF8))
+    try {
+        $frames = $json.RootElement.GetProperty('frames')
+        if ($json.RootElement.GetProperty('schemaVersion').GetInt32() -ne 1 -or $frames.GetArrayLength() -ne $count) {
+            throw 'Recorder frame count or schema changed.'
+        }
+        $active = 0
+        $hitRecords = 0
+        foreach ($frame in $frames.EnumerateArray()) {
+            $hitRecords += $frame.GetProperty('hits').GetArrayLength()
+            if ($frame.GetProperty('canvases').GetArrayLength() -ge 5 -and
+                $frame.GetProperty('widgets').GetArrayLength() -ge 60 -and
+                $frame.GetProperty('batches').GetArrayLength() -gt 0 -and
+                $frame.GetProperty('captureMs').GetDouble() -gt 0 -and
+                $frame.GetProperty('storageBytes').GetInt64() -gt 0 -and
+                $frame.GetProperty('process').ValueKind -eq 'Object') { $active++ }
+        }
+        if ($active -lt 25 -or !$hitRecords) { throw "Incomplete samples ($active frames and $hitRecords hit records)." }
+    } finally { $json.Dispose() }
+    Copy-Item -LiteralPath $capture -Destination (Join-Path $out 'WorkshopProfile.json')
+    Write-Host "Confirmed $active populated multi-canvas frames and $hitRecords hit records."
 } else {
     $names = 'Home','Day','Night','Scenic','Reverse'
     if ($steps -lt 10 -or @($lines -match 'HARBOR PIN show=1 .* reg=1 draws=[1-9]').Count -ne 3) { throw 'Missing world-space tags.' }
@@ -133,6 +169,15 @@ if ($Scene -eq 'Studio') {
         throw "The two frames do not show opposing paint waves ($front/$changed and $rear/$rearTotal)."
     }
     Write-Host "Two partial waves verified on paint pixels. Front $front/$changed and rear $rear/$rearTotal."
+} elseif ($Scene -eq 'Workshop') {
+    # In the model area, count white to teal changes that revert when pinned,
+    # then verify the silhouette opens up in the exploded view.
+    for ($i=0; $i -lt $colors.Workbench.Count; $i++) {
+        $a,$b,$c,$d = $colors.Workbench[$i],$colors.Restyled[$i],$colors.Exploded[$i],$colors.Pinned[$i]
+        if ($a.R -gt 135 -and $b.G-$b.R -gt 60 -and $b.G -gt 120 -and $d.R -gt 135) { $changed++ }
+        if ($b.G -gt 120 -and $b.G-$c.G -gt 65) { $surface++ }
+    }
+    if ($changed -lt 220 -or $surface -lt 320) { throw "Missing finish, pin or explosion in the rendered model ($changed and $surface)." }
 } else {
     for ($i=0; $i -lt $colors.Day.Count; $i++) {
         if ($colors.Day[$i].G-$colors.Night[$i].G -gt 25) { $changed++ }
@@ -141,8 +186,8 @@ if ($Scene -eq 'Studio') {
 }
 
 if ($Movie) {
-    if (@($lines -match "$Scene REEL frames=600 rate=30").Count -ne 1) { throw 'Invalid vehicle orbit length.' }
-    $prefix = if ($Scene -eq 'Lab') { 'Lab' } else { 'Car' }
+    if (@($lines -match "$Scene REEL frames=600 rate=30").Count -ne 1) { throw 'Invalid scene reel length.' }
+    $prefix = if ($Scene -eq 'Studio') { 'Car' } else { $Scene }
     $frames = @(Get-ChildItem -LiteralPath $source -File -Filter "$prefix-*.png")
     if ($frames.Count -ne 600 -or @($frames | Where-Object { $_.Length -lt 8192 -or $_.LastWriteTimeUtc -lt $start }).Count) {
         throw 'A recorded frame is missing, empty or not from this run.'
@@ -150,7 +195,7 @@ if ($Movie) {
     $video = Join-Path $out "$Scene.mp4"
     & $ffmpeg -v error -n -framerate 30 -start_number 0 -i (Join-Path $source "$prefix-%04d.png") -frames:v 600 -an -vcodec libx264 -pix_fmt yuv420p -threads 6 -crf 15 -preset medium -movflags +faststart $video
     $code = $LASTEXITCODE
-    if ($code -ne 0 -or !(Test-Path -LiteralPath $video)) { throw "Failed to encode studio reel ($code)." }
+    if ($code -ne 0 -or !(Test-Path -LiteralPath $video)) { throw "Failed to encode scene reel ($code)." }
 }
 [ordered]@{
     scene = $Scene
@@ -160,11 +205,12 @@ if ($Movie) {
     height = $Height
     images = $names
     changedSamples = $changed
-    clearCoatSamples = $surface
+    clearCoatSamples = if ($Scene -eq 'Studio') { $surface } else { 0 }
+    explodedSamples = if ($Scene -eq 'Workshop') { $surface } else { 0 }
     frontWaveBlue = $front
     rearWaveJade = $rear
     rearChanged = $rearTotal
     samples = $colors[$names[1]].Count
     frames = if ($Movie) { 600 } else { 0 }
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $out 'checks.json') -Encoding utf8
-Write-Host "Verified $steps assertions, $($names.Count) images, $changed changed samples and $surface clear coat samples in $out"
+Write-Host "Verified $steps assertions, $($names.Count) images, $changed changed samples and $surface secondary samples in $out"

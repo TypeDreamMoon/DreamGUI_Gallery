@@ -15,7 +15,8 @@ $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root 'DreamGUI_Gallery.uproject'
 $build = Join-Path $Engine 'Engine\Build\BatchFiles\Build.bat'
 $uat = Join-Path $Engine 'Engine\Build\BatchFiles\RunUAT.bat'
-foreach ($item in $build,$project,(Join-Path $root 'Plugins\DreamGUI\DreamGUI.uplugin'),(Join-Path $root 'Content\Gallery\Maps\L_01_10000Buttons.umap')) {
+foreach ($item in $build,$project,(Join-Path $root 'Plugins\DreamGUI\DreamGUI.uplugin'),(Join-Path $root 'Content\Gallery\Maps\L_01_10000Buttons.umap'),
+        (Join-Path $root 'Content\Gallery\Maps\L_09_SpatialDesigner.umap')) {
     if (!(Test-Path -LiteralPath $item -PathType Leaf)) { throw "Missing file $item" }
 }
 $running = Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe' OR Name='UnrealEditor-Cmd.exe' OR Name='DreamGUI_Gallery.exe'" |
@@ -40,7 +41,7 @@ try {
     if ($Package) {
         $stage = Join-Path $root "Artifacts\Build-$stamp"
         if (Test-Path -LiteralPath $stage) { throw "Stage already exists. Refusing to replace $stage." }
-        & $uat BuildCookRun "-project=$project" -platform=Win64 -target=DreamGUI_Gallery -clientconfig=Development -map=/Game/Gallery/Maps/L_01_10000Buttons -skipbuildeditor -skipbuild -cook -stage -pak -package "-stagingdirectory=$stage" -nop4 -unattended -utf8output -nocompile -nocompileuat -nodebuginfo '-additionalcookeroptions=-NoHMD -NoSound -unattended -NoSplash'
+        & $uat BuildCookRun "-project=$project" -platform=Win64 -target=DreamGUI_Gallery -clientconfig=Development '-map=/Game/Gallery/Maps/L_01_10000Buttons+/Game/Gallery/Maps/L_09_SpatialDesigner' -skipbuildeditor -skipbuild -cook -stage -pak -package "-stagingdirectory=$stage" -nop4 -unattended -utf8output -nocompile -nocompileuat -nodebuginfo '-additionalcookeroptions=-NoHMD -NoSound -unattended -NoSplash'
         $code = $LASTEXITCODE
         if ($code -ne 0) { throw "Package failed ($code). Logs in $temp" }
         $game = Get-Item -LiteralPath (Join-Path $stage 'Windows\DreamGUI_Gallery.exe')

@@ -14,7 +14,8 @@ enum class EGalleryPage : uint8
 	Type UMETA(DisplayName = "05 - Type studio"),
 	Cargo UMETA(DisplayName = "06 - Cargo bay"),
 	Harbor UMETA(DisplayName = "07 - Beacon Bay (3D)"),
-	Studio UMETA(DisplayName = "08 - Automobile showroom")
+	Studio UMETA(DisplayName = "08 - Automobile showroom"),
+	Workshop UMETA(DisplayName = "09 - Weapon workshop")
 };
 
 UENUM(BlueprintType)

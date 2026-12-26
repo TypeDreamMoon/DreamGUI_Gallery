@@ -12,6 +12,7 @@ FColor FGalleryShowcase::Accent(EGalleryPage Destination)
 	case EGalleryPage::Cargo: return Pink;
 	case EGalleryPage::Harbor: return Sand;
 	case EGalleryPage::Studio: return Peach;
+	case EGalleryPage::Workshop: return Mint;
 	default: return Mint;
 	}
 }
@@ -28,6 +29,7 @@ FString FGalleryShowcase::Title(EGalleryPage Destination) const
 	case EGalleryPage::Cargo: return L(TEXT("Cargo bay"), TEXT("拖放背包"));
 	case EGalleryPage::Harbor: return L(TEXT("Beacon Bay"), TEXT("灯塔海湾"));
 	case EGalleryPage::Studio: return L(TEXT("Auto studio"), TEXT("跑车定制展厅"));
+	case EGalleryPage::Workshop: return L(TEXT("Weapon workshop"),TEXT("武器改装工坊"));
 	default: return L(TEXT("Interactive exhibits"), TEXT("交互展厅"));
 	}
 }
@@ -44,6 +46,7 @@ FString FGalleryShowcase::Subtitle(EGalleryPage Destination) const
 	case EGalleryPage::Cargo: return L(TEXT("Drag, swap and equip a loadout"), TEXT("拖放物品、交换位置、搭配装备"));
 	case EGalleryPage::Harbor: return L(TEXT("Orbit the island and control its world-space markers"), TEXT("环绕海岛，在三维场景中操作世界空间标签"));
 	case EGalleryPage::Studio: return L(TEXT("Choose paint, rims and finish in 3D"), TEXT("换车漆、调质感，绕车看细节"));
+	case EGalleryPage::Workshop: return L(TEXT("Style a stellar relic and compare outfits"),TEXT("选择晶核、替换外观并对比方案"));
 	default: return L(TEXT("Explore the building blocks of DreamGUI."), TEXT("挑一个场景，直接动手试试。"));
 	}
 }

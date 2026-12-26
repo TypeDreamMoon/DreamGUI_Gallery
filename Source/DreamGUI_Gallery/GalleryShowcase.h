@@ -4,6 +4,7 @@
 #include "GalleryTypes.h"
 #include "GalleryHarborScene.h"
 #include "GalleryStudioScene.h"
+#include "GalleryWorkshop.h"
 #include "DreamUIRender/DreamUIRenderStats.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -111,6 +112,15 @@ struct FGalleryShowcase : FGalleryDrawing, TSharedFromThis<FGalleryShowcase>
 	bool bStudioTest = false;
 	bool bLabTest = false;
 	bool bLabMovie = false;
+	bool bWorkshopTest = false;
+	bool bWorkshopMovie = false;
+	bool IsTour() const {return bTest || bHarborTest || bStudioTest || bLabTest || bWorkshopTest;}
+	FGalleryWorkshopState Loadout;
+	TSharedPtr<FGalleryWorkshop> Workshop;
+	void WorkshopTestTick();
+	void WorkshopReel();
+	FGalleryWorkshopState BeforeReel;
+	uint64 WorkshopTestSession=0;
 	TSharedPtr<FGalleryInspection> Inspection;
 	void LabTestTick();
 	void ResetStudio();

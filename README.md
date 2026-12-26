@@ -1,20 +1,23 @@
 # DreamGUI Gallery
 
-面向 Unreal Engine 5.8 的可交互 UI 展厅。在一张地图里体验八个场景。首页按 **8** 进入跑车展厅，按 **7** 环绕灯塔海湾，或按 **1** 运行万按钮基准。
+面向 Unreal Engine 5.8 的可交互 UI 展厅。默认地图里有九个展项。首页按 **9** 进入武器改装工坊，按 **8** 进入跑车展厅，按 **7** 环绕灯塔海湾，或按 **1** 运行万按钮基准。
 
-[八个展项与源码导览](Docs/Exhibits.md) · [English quick start](Docs/Exhibits.md#english-quick-start) · [性能数据](Docs/Performance.md) · [运行测试](#重复测试)
+[九个展项与源码导览](Docs/Exhibits.md) · [English quick start](Docs/Exhibits.md#english-quick-start) · [性能数据](Docs/Performance.md) · [运行测试](#重复测试)
 
-![直接点选车身，在命中处展开世界空间色轮](Docs/Exhibits/LabWheel.png)
+[![暮星 · 选择零件和涂装](Docs/Exhibits/Workshop.png)](Docs/Workshop.md)
+
+[武器改装工坊](Docs/Workshop.md) · [拆展开关](Docs/Exhibits/WorkshopExploded.png) · [3D Designer](Docs/Exhibits/SpatialDesigner.png) · [Profiler](Docs/Exhibits/Profiler.png) · [双手柄预览](Docs/Exhibits/WorkshopXR.png) · [跑车色轮](Docs/Exhibits/LabWheel.png)
 
 [前盖向后扩散](Docs/Exhibits/LabFrontWave.png) · [车尾向前扩散](Docs/Exhibits/LabRearWave.png) · [拆展与参数标注](Docs/Exhibits/LabExploded.png) · [精调展台](Docs/Exhibits/Studio.png)
 
-[亮面离子蓝](Docs/Exhibits/StudioBlue.png) · [同色哑光](Docs/Exhibits/StudioSatin.png) · [车门打开](Docs/Exhibits/StudioDoors.png) · [灯塔海湾](Docs/Exhibits/Harbor.png) · [展厅全景](Docs/Exhibits/Gallery.png)
+[亮面离子蓝](Docs/Exhibits/StudioBlue.png) · [同色哑光](Docs/Exhibits/StudioSatin.png) · [车门打开](Docs/Exhibits/StudioDoors.png) · [灯塔海湾](Docs/Exhibits/Harbor.png) · [展厅全景](Docs/Exhibits/Gallery09.png)
 
 ## 快速体验
 
 Windows 包请完整解压，保留 `Engine` 和 `DreamGUI_Gallery` 两个目录，在根目录运行 `DreamGUI_Gallery.exe`。源码运行方式见下节。
 
-- **首页**　点卡片、按数字 1 到 8，或用方向键选择后按 Enter。右上角可切换中英文、查看操作说明或随机体验。
+- **首页**　点卡片、按数字 1 到 9，或用方向键选择后按 Enter。右上角可切换中英文、查看操作说明或随机体验。
+- **武器改装工坊**　按 9，点击模型换装或长按浮动标签。按 B 对比方案，E 拆展，F 录制性能，P 拍照。另有 [3D Designer 练习关卡和帧记录回放](Docs/Workshop.md)。
 - **交互实验室**　按 8 后点车身展开色轮，选色观察扩散，点中心取消。点车轮换轮毂，拖动环绕，按 E 拆解并点选零件，T 开关标注。用 `-GalleryExhibit=lab` 直达。
 - **精调展台**　按 Tab 切到配色面板，也能用 `-GalleryExhibit=studio` 直达。拖动色带自选颜色。两个模式均可用 M 换漆面，L 切车灯，O 开车门，P 保存照片。
 - **展项内**　按 G 返回首页，Page Up / Page Down 切换展项。新展项里可以用 R 重置当前页，用 D 查看组件。操作状态在本次运行中保留。编辑标题时快捷键让给输入框。
@@ -30,6 +33,7 @@ Windows 包请完整解压，保留 `Engine` 和 `DreamGUI_Gallery` 两个目录
 | 06 · 拖放背包 | 拖到装备栏、分两次点按交换、一键装备 | [指针拖放和槽位状态](Source/DreamGUI_Gallery/GalleryCargo.cpp) |
 | 07 · 灯塔海湾 | 环绕海岛、切换昼夜、让船启航 | [随物体移动的三张世界画布](Source/DreamGUI_Gallery/GalleryHarbor.cpp) |
 | 08 · 跑车定制展厅 | 拾取表面、车漆扩散、零件拆展、精调和拍照 | [交互色轮](Source/DreamGUI_Gallery/GalleryInspectionRing.cpp) · [展台](Source/DreamGUI_Gallery/GalleryStudio.cpp) |
+| 09 · 暮星工坊 | 更换配件、拆展、保存对比方案，回放采集记录 | [空间标注](Source/DreamGUI_Gallery/GalleryWorkshopSpatial.cpp) · [本地回放](Tools/Profile.html) |
 
 [六阶段实测](Docs/Performance.md) · [Quest 3](Docs/Performance.md#quest-3-分区版实机结果) · [小米 14 Pro](Docs/Performance.md#小米-14-pro-实机) · [原始基线](Docs/Baseline.md) · [阶段报告](Tools/Stages/README.md) · [手机与 Quest](Tools/Mobile/README.md)
 
@@ -48,7 +52,7 @@ pwsh -NoProfile -File .\Tools\BuildGallery.ps1 -Engine 'D:\UE_5.8'
 
 ### 依赖和发布
 
-插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 [453d12f7a](https://github.com/TypeDreamMoon/DreamGUI/tree/453d12f7a89c112161063c2a715de289eab292b2)。首次获取工程可执行 `git clone --recurse-submodules https://github.com/TypeDreamMoon/DreamGUI_Gallery.git`。该版本包含矩形实例化、动画时钟、刚体拾取、空间标注和径向菜单动画接口。
+插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 [9881bc055](https://github.com/TypeDreamMoon/DreamGUI/tree/9881bc05578b24d8ae1db70ec1fb6006fdad7077)。首次获取工程可执行 `git clone --recurse-submodules https://github.com/TypeDreamMoon/DreamGUI_Gallery.git`。该版本包含矩形实例化、动画时钟、表面拾取、交互区域、3D Designer 和 Profiler。
 
 ## 第一张地图
 
@@ -140,6 +144,8 @@ FPS 等于帧数除以这些帧间隔的总和。P50、P95、P99 使用最近秩
 插件由 UI 管理器在所属世界的画布更新时合并矩形数据上传。示例只在对应世界设置开关，退出时恢复原值。纯顶点调色会跳过不必要的样式写入。动画和几何没有变化时，画布仍能继续绘制复用的实例流。`uploadKiB` 对应游戏线程提交的传统几何和数据行，`textureRegionKiB` 单列纹理实际更新跨度，`instanceKiB` 单列实例流分配。这些统计存在重叠，均不能直接代替硬件带宽。
 
 ## VR 模式
+
+在启用 OpenXR 的构建中，用 `-GalleryWorkshopXR` 进入武器改装工坊，用 `-GalleryLabXR` 进入车展。在 Win64 桌面运行 `Tools/CheckSpatial.ps1 -Executable <游戏路径> -Workshop` 可检查双手柄模拟输入。
 
 在打包的 Win64 示例中用 `-GalleryXRPreview -NoHMD` 检查墙面和桌面凝视，用 `-GalleryXRPreview -GalleryExit -GalleryMotion=Wave -GalleryRenderer=Gpu` 运行一次带截图的自动检查。采样标记为 `preview=1`。在 QuestWall 独立测试包里，墙面在跟踪建立后锚定在前方约 1.7 米，宽 2 米。默认静止。右手 A 切换动画和暂停，B 重新居中，左右扳机或凝视一秒触发点击。首屏在跟踪稳定后每帧增加两行，80 行共 10,000 个按钮完成后开放交互。计时文字与按钮共享一个世界根，墙面每八行使用一个嵌套画布。普通 Screen、World 和 Split 计时不使用这个分区。帧间隔、双眼跟踪信息、GPU 绘制和上传量按两秒窗口独立记录。用 `-DreamXRSmoke` 进入三个大按钮的输入测试，不创建万按钮矩阵。详见 [移动端说明](Tools/Mobile/README.md)。
 

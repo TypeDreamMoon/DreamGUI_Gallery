@@ -2,7 +2,7 @@
 
 [返回工程首页](../README.md) · [English quick start](#english-quick-start) · [控件与运行时 API](#从蓝图或命令行打开) · [自动巡检](#自动巡检)
 
-展厅复用第一张地图与本地玩家的输入系统。只构建当前展项的控件，离开时销毁控件树，保留各页的数值。首次打开首页不会提前分配一万个按钮。语言切换作用于展厅、操作说明和另外七个展项。原基准仪表沿用英文。
+展厅复用第一张地图与本地玩家的输入系统。只构建当前展项的控件，离开时销毁控件树，保留各页的数值。首次打开首页不会提前分配一万个按钮。语言切换作用于展厅、操作说明和另外八个展项。原基准仪表沿用英文。
 
 ## 从蓝图或命令行打开
 
@@ -10,11 +10,12 @@
 
 | 参数 | 取值或效果 |
 | --- | --- |
-| `-GalleryExhibit=` | `home`、`buttons`、`flight`、`motion`、`signals`、`type`、`cargo`、`harbor`、`lab`、`studio`，也可用 0 到 8。第 8 项包含两种呈现方式 |
+| `-GalleryExhibit=` | `home`、`buttons`、`flight`、`motion`、`signals`、`type`、`cargo`、`harbor`、`lab`、`studio`、`workshop`，也可用 0 到 9。第 8 项包含两种呈现方式 |
 | `-GalleryLanguage=` | `zh` 或 `en`。未指定时按引擎语言选择 |
 | `-GalleryRun` / `-GalleryTour` | 自动对比或原有万按钮巡检，绕开展厅 |
 | `-GalleryXRPreview` / 默认 QuestWall | 空间墙，保持原有凝视与手柄交互 |
 | `-GalleryLabXR` | 启用 OpenXR 的同一工程进入手柄射线车展 |
+| `-GalleryWorkshopXR` | 使用双手柄选择工坊配件，右摇杆旋转，A 拆展，B 居中 |
 
 ```powershell
 & .\DreamGUI_Gallery.exe -GalleryExhibit=motion -GalleryLanguage=zh
@@ -100,7 +101,7 @@
 
 ![拆展状态下的车轮说明和四组引线](Exhibits/LabExploded.png)
 
-[查看开门效果](Exhibits/LabDoors.png) · [Quest 构建和输入](../Tools/Mobile/README.md) · [DreamGUI 表面交互接口](https://github.com/TypeDreamMoon/DreamGUI/blob/453d12f7a89c112161063c2a715de289eab292b2/Docs/concepts/world-space.md#inspecting-an-object-in-the-level)
+[查看开门效果](Exhibits/LabDoors.png) · [Quest 构建和输入](../Tools/Mobile/README.md) · [DreamGUI 表面交互接口](https://github.com/TypeDreamMoon/DreamGUI/blob/9881bc05578b24d8ae1db70ec1fb6006fdad7077/Docs/concepts/world-space.md#inspecting-an-object-in-the-level)
 
 ### 怎样把菜单放在点选处
 
@@ -143,6 +144,12 @@ $root = (Get-Location).Path
 & 'D:\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' "$root\DreamGUI_Gallery.uproject" -run=pythonscript "-script=$root\Tools\CreateGalleryMaterials.py" -NoSound -NoHMD -unattended -nop4 -nullrhi
 ```
 
+## 09 · 武器改装工坊
+
+[![暮星 · 拆展与配件面板](Exhibits/WorkshopExploded.png)](Workshop.md)
+
+按 **9** 或启动 `-GalleryExhibit=workshop`。点击晶核、前翼、尾鳍和握柄换装，按住标注打开快捷菜单。按 **B** 对比搭配，**E** 拆展，**F** 采集 UI，**P** 保存照片。在 [工坊指南](Workshop.md) 中可找到可编辑的第二张关卡、Profiler 记录回放和 XR 检查方法。
+
 ## 查看组件
 
 点击“查看组件”或按 D。底栏显示当前展项构建的节点数、最近的 UI 批次数和平均帧间隔。指向控件时还可查看命中空间、控件类型与设计尺寸。按钮墙使用自己的性能仪表。
@@ -167,6 +174,9 @@ $game = 'D:\Gallery\Windows\DreamGUI_Gallery.exe'
 ### 3D 场景验证
 
 ```powershell
+& .\Tools\CheckScenes.ps1 -Executable $game -Scene Workshop -Movie
+& .\Tools\CheckScenes.ps1 -Executable $game -Scene Designer
+& .\Tools\CheckSpatial.ps1 -Executable $game -Workshop
 & .\Tools\CheckScenes.ps1 -Executable $game -Scene Lab -Language zh -Movie
 & .\Tools\CheckScenes.ps1 -Executable $game -Scene Studio -Language zh -Width 1920 -Height 1080
 & .\Tools\CheckScenes.ps1 -Executable $game -Scene Harbor -Language en -Width 1600 -Height 720
@@ -179,7 +189,9 @@ Lab 和 Studio 都可以追加 `-Movie` 生成 20 秒无声视频，编码依赖
 
 ## English quick start
 
-Clone with submodules and build the Gallery editor target using Unreal Engine 5.8. Open the project and press Play. You can also launch the packaged game with `-GalleryLanguage=en`. Select one of the eight exhibits with a pointer, keys 1–8, or arrows and Enter. Press G to go home, Page Up or Page Down to switch scenes, R to reset a lab and D to inspect the current UI. The benchmark keeps its own keyboard shortcuts.
+Clone with submodules and build the Gallery editor target using Unreal Engine 5.8. Open the project and press Play. You can also launch the packaged game with `-GalleryLanguage=en`. Select one of the nine exhibits with a pointer, keys 1–9, or arrows and Enter. Press G to go home, Page Up or Page Down to switch scenes, R to reset a lab and D to inspect the current UI. The benchmark keeps its own keyboard shortcuts.
+
+Press **9** on the home screen to try the [Vesper workshop](Workshop.md). Select a part on the model or hold a label for quick swaps. Mix four groups of three designs with six finishes. Pin a design and press B to compare. Press F to record, pause and export. Open a local copy of [Profile.html](../Tools/Profile.html) to inspect the JSON. The separate `L_09_SpatialDesigner` level has editable, working finish buttons. Select Vesper and open **Window → DreamGUI 3D Designer**.
 
 Press **8** on the home screen for the AURA GT inspection room. Tap the bonnet or the rear bodywork to place a colour wheel. Choose a wedge and watch the new colour travel from the picked point. Tap the centre to cancel. Drag to orbit, tap a wheel to change rims and press E to separate the parts. Pick a label to inspect it. T toggles the guides. Press Tab to switch to the original showroom with its custom hue strip. Use M for the finish, L for the lamps and O for the doors. Press P to save an SDR PNG in `Saved/GalleryPhotos/`.
 
@@ -187,4 +199,4 @@ Press **7** on the home screen to visit Beacon Bay, toggle the light, stop the w
 
 Try dragging the throttle, scrubbing the easing graph, clicking a tilted world beacon, editing and exporting a poster, or swapping two inventory slots. The selection and settings in each lab survive navigation during the same session. Run `-GalleryExhibit=buttons` to go directly to the original benchmark.
 
-![The eight interactive exhibits in English](Exhibits/English.png)
+![The nine interactive exhibits in English](Exhibits/Gallery09EN.png)

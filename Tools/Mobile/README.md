@@ -18,6 +18,18 @@ $paths = @{ Engine='D:\UE_5.8'; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT; JavaHom
 & .\Tools\Mobile\BuildQuestWall.ps1 @paths -Build
 ```
 
+### Quest 武器改装工坊
+
+```powershell
+& .\Tools\Mobile\BuildQuestWall.ps1 @paths -Workshop -Build
+```
+
+使用现有的 Gallery 和同一个 Quest 测试包名。构建脚本临时写入 `StartInWorkshopXR=True`。省略 `-Build` 可预检配置。工坊与车展只能选一个作为启动页。`-GalleryWorkshopXR` 可在启用了 OpenXR 的构建里直达工坊。显式传入 `-GalleryXRWall` 仍然打开万按钮墙。
+
+模型放在世界空间面板后方。按右手 B 让面板重新对准当前位置和水平朝向。左右扳机都能点击标注、模型和配件列表，按住标注可选择配件。拨右摇杆旋转模型，按 A 拆展或合拢。缩放和拆展只调整模型。查看指标请点顶部的“性能采集”。
+
+桌面可执行 `& .\Tools\CheckSpatial.ps1 -Engine $paths.Engine -Workshop -MobilePreview`。测试为两只手提供姿态，检查世界控件、同帧双手点击、网格拾取、采集及五张截图。ES 3.1 预览不能验证设备跟踪、立体深度、续航或实际帧率。
+
 ### Quest 车展入口
 
 同一个工程也能直接进入交互实验室，使用相同的 Quest 测试包名。安装会更新已有的同签名 Gallery 测试应用。以下命令仅构建和验包。
@@ -26,7 +38,7 @@ $paths = @{ Engine='D:\UE_5.8'; Sdk=$env:ANDROID_HOME; Ndk=$env:NDKROOT; JavaHom
 & .\Tools\Mobile\BuildQuestWall.ps1 @paths -Inspection -Build
 ```
 
-`-Inspection` 让打包脚本临时写入 `StartInInspectionXR=True`。不传此参数仍然默认启动万按钮墙。在启用 OpenXR 的本地构建中，用 `-GalleryLabXR` 也能直接进入实验室。显式 `-GalleryXRWall` 仍进入万按钮墙。
+`-Inspection` 让打包脚本临时写入 `StartInInspectionXR=True`。不传 `-Workshop` 或 `-Inspection` 时默认启动万按钮墙。在启用 OpenXR 的本地构建中，用 `-GalleryLabXR` 也能直接进入实验室。显式 `-GalleryXRWall` 仍进入万按钮墙。
 
 左右手均可瞄准车身并按下、松开扳机，随后点选扇区。右手摇杆控制展台旋转，A 键拆解或合拢，B 键取消色轮。头显模式让车辆转动，避免强制环绕相机。手柄测试姿态由桌面巡检提供，不能确认头显跟踪与立体显示。
 

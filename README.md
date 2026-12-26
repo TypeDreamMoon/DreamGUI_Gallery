@@ -52,7 +52,7 @@ pwsh -NoProfile -File .\Tools\BuildGallery.ps1 -Engine 'D:\UE_5.8'
 
 ### 依赖和发布
 
-插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 [f81792483](https://github.com/TypeDreamMoon/DreamGUI/tree/f81792483dc221e89c84c222a902c49c1d0280a8)。首次获取工程可执行 `git clone --recurse-submodules https://github.com/TypeDreamMoon/DreamGUI_Gallery.git`。该版本包含矩形实例化、动画时钟、表面拾取、交互区域、3D Designer 和 Profiler。
+插件来自 [DreamGUI](https://github.com/TypeDreamMoon/DreamGUI)。当前子模块固定在 [6022b0fbe](https://github.com/TypeDreamMoon/DreamGUI/tree/6022b0fbebe0b5a08062054bfc9aa5c6d5349413)。首次获取工程可执行 `git clone --recurse-submodules https://github.com/TypeDreamMoon/DreamGUI_Gallery.git`。该版本包含矩形实例化、动画时钟、表面拾取、交互区域、3D Designer 和 Profiler。
 
 ## 第一张地图
 
@@ -112,6 +112,20 @@ pwsh -NoProfile -File .\Tools\RunBenchmark.ps1 -Executable 'D:\Gallery\Windows\D
 HTML 可切换负载、上传方式、画布以及 60 / 90 / 120 Hz 帧预算。展开「查看各轮波动与构建开销」可以看到逐轮 FPS、P95 和按钮树构建时间。每个预算百分比代表实测帧中不超过对应时间上限的比例，显示器无需使用对应刷新率。
 
 第二轮反向遍历空间，前一轮结尾和后一轮开头的相同布局会复用画布，同时重新做点击和绘制校验。构建时间沿用上一次创建按钮树的读数。切出 Split 时，独立游戏在帧末请求一次垃圾回收。Windows 上的 `processMiB` 和 `peakProcessMiB` 记录采样结束时的进程工作集和启动以来的工作集峰值，包含引擎本身。
+
+### 首帧文字检查
+
+[CheckFirstFrameText.ps1](Tools/CheckFirstFrameText.ps1) 每次启动一个新的 Gallery 进程，直接打开首页或武器改装工坊。在 1280 × 720 下取第 1、8、30 帧，与第 180 帧的静态文字区域比对。空间标注允许随模型小幅上下移动。检查过程中不会等待字形后台任务完成。
+
+```powershell
+& .\Tools\CheckFirstFrameText.ps1 -Executable $game -Scene home -Language zh
+& .\Tools\CheckFirstFrameText.ps1 -Executable $game -Scene workshop -Language en
+& .\Tools\CheckFirstFrameText.ps1 -Engine $engine -Scene workshop -Language zh -MobilePreview
+```
+
+将 `$game` 指向 Windows 包根目录的 `DreamGUI_Gallery.exe`，`$engine` 指向已构建 Gallery 编辑器目标的 UE 5.8 安装目录。结果在 `Saved/TextChecks/`。每轮保留四张游戏截图、运行日志和分区数据。
+
+默认开启的 [Immediate Glyph Preview](https://github.com/TypeDreamMoon/DreamGUI/blob/6022b0fbebe0b5a08062054bfc9aa5c6d5349413/Docs/concepts/text.md#fonts) 会在首次绘制时填入可见字形，后台完成后原位提升轮廓精度。主动制作的逐字动画仍然可用。若项目更看重超长生僻字页面的首次生成成本，可在 DreamUI 的 Text 设置中关闭该选项。
 
 ### 回放与交互检查
 

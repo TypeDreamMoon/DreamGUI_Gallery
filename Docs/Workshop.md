@@ -50,6 +50,8 @@
 
 ## 重跑验证
 
+[冷启动检查](../Tools/CheckFirstFrameText.ps1) 直接打开工坊，核对标题、部件列表、底栏和四个世界空间标签。运行 `& .\Tools\CheckFirstFrameText.ps1 -Executable $game -Scene workshop -Language zh`。下方常规巡检另外检查交互、图像和采集记录。
+
 ```powershell
 $game = '.\Windows\DreamGUI_Gallery.exe'
 & .\Tools\CheckScenes.ps1 -Executable $game -Scene Workshop -Language zh -Movie

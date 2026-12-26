@@ -101,7 +101,7 @@
 
 ![拆展状态下的车轮说明和四组引线](Exhibits/LabExploded.png)
 
-[查看开门效果](Exhibits/LabDoors.png) · [Quest 构建和输入](../Tools/Mobile/README.md) · [DreamGUI 表面交互接口](https://github.com/TypeDreamMoon/DreamGUI/blob/f81792483dc221e89c84c222a902c49c1d0280a8/Docs/concepts/world-space.md#inspecting-an-object-in-the-level)
+[查看开门效果](Exhibits/LabDoors.png) · [Quest 构建和输入](../Tools/Mobile/README.md) · [DreamGUI 表面交互接口](https://github.com/TypeDreamMoon/DreamGUI/blob/6022b0fbebe0b5a08062054bfc9aa5c6d5349413/Docs/concepts/world-space.md#inspecting-an-object-in-the-level)
 
 ### 怎样把菜单放在点选处
 
@@ -159,6 +159,8 @@ $root = (Get-Location).Path
 ![指向滑块查看所属控件及其尺寸](Exhibits/Inspector.png)
 
 ## 自动巡检
+
+要检查首次出现的文字，请使用 [首帧文字检查](../README.md#首帧文字检查)。常规巡检中的稳定截图会等待异步字形任务，无法判断首次显示时有没有缺字。
 
 ```powershell
 $game = 'D:\Gallery\Windows\DreamGUI_Gallery.exe'
